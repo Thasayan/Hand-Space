@@ -2,748 +2,1287 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Handspace</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#123c4a">
-<meta name="mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<title>Hand-Space</title>
+<!-- Built on SK Vision, Copyright (c) 2026 Sudhakaran_roni, MIT License (see LICENSE) -->
 <style>
-:root{--ink:#14292f;--paper:#fbf6ec;--coral:#ff5c3e;--sun:#ffc233;--teal:#0e8a7d;--deep:#123c4a}
+/* VOICE: playful tech demo, Quest-like calm glass
+   IDEA: a mixed-reality headset home screen living in your room
+   PICTURE: floating glass screens + real 3D objects over the live camera, ghost hands
+   COLOUR and TYPE: near-black glass, white ink, cyan #5ee0ff accent; system UI font
+   LAYOUT: full-bleed camera, 3D panels, small HUD chip + menu sheet + tool bars */
+:root{--acc:#5ee0ff;--glass:rgba(18,20,28,.78);--ink:#f4f7ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--paper);font:400 16px/1.45 Rubik,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
-button,input,textarea{font:inherit;color:inherit}
-button{border:0;cursor:pointer;min-height:48px;border-radius:14px;padding:0 18px;font-weight:500}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-[hidden]{display:none!important}
-#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#cam{position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;top:0;left:0}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 22px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(#123c4a00 38%,#123c4ae6 66%,#123c4a 100%);pointer-events:none}
-#start>*{pointer-events:auto;width:100%;max-width:440px;margin-inline:auto}
-#start h1{font-size:46px;line-height:1.02;letter-spacing:-.02em;margin:0 auto 8px}
-#start p{margin:0 auto 18px}
-.primary{background:var(--coral);color:#2a0c05;font-weight:700}
-.plain{background:#fbf6ec24}
-#start button+button{margin-top:10px}
-#start small{display:block;margin-top:14px;font-size:14px;opacity:.85}
-#top{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
-#hand{background:#14292fd9;border-radius:99px;padding:9px 16px;font-size:15px;font-weight:500}
-#hand.on{background:var(--sun);color:var(--ink)}
-#help{pointer-events:auto;background:#14292fd9;border-radius:99px;min-height:44px}
-#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;background:#14292ff0;border-radius:20px;padding:6px;transition:opacity .2s,transform .2s}
-#bar button{background:none;padding:0 13px;font-size:15px;white-space:nowrap}
-#bar button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
-body.drag #toast{display:none}
-body.drag #bar{opacity:0;transform:translate(-50%,30px);pointer-events:none}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--paper);color:var(--ink);border-radius:14px;padding:8px 16px;display:flex;align-items:center;gap:10px;font-size:15px;width:max-content;max-width:calc(100vw - 32px);min-height:46px}
-#toast button{background:var(--ink);color:var(--paper);min-height:40px;padding:0 14px}
-dialog{border:0;border-radius:24px;background:var(--paper);color:var(--ink);padding:22px;width:min(420px,calc(100vw - 28px));max-height:86dvh;overflow:auto}
-dialog::backdrop{background:#0b1f25b3}
-dialog h2{margin:0 0 12px;font-size:24px;line-height:1.1}
-textarea{width:100%;min-height:96px;border:2px solid #14292f4d;border-radius:14px;padding:12px;background:#fff;resize:none;user-select:text;-webkit-user-select:text}
-.row{display:flex;gap:10px;margin-top:14px}.row button{flex:1}
-dialog .plain{background:#14292f17}
-dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:7px 14px}dt{font-weight:700}dd{margin:0}
-dialog p{margin:14px 0 0;font-size:15px}
-body.split #bar,body.split #top{display:none}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#cam,#env,#gl,#fx,#hands{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transition:opacity .5s}
+#env{display:none}
+#gl,#fx,#hands{pointer-events:none}
+#gl{z-index:3}#fx{z-index:4}#hands{z-index:5}
+#world{position:fixed;inset:0;z-index:2}
+#world>div{pointer-events:none}
+.panel{pointer-events:auto;touch-action:none;background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:14px;color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45);outline:3px solid transparent;outline-offset:4px;transition:outline-color .15s}
+.panel.aim{outline-color:rgba(94,224,255,.45)}
+.panel.held{outline-color:var(--acc)}
+.panel[hidden]{display:none}
+.scr{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.scr{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.scr iframe{width:100%;height:100%;border:0;display:block}
+.scr canvas{width:100%;height:100%;display:block;background:#000}
+.grab{height:34px;display:flex;align-items:center;justify-content:center}
+.grab::after{content:"";width:150px;height:9px;border-radius:9px;background:rgba(255,255,255,.4)}
+.held .grab::after{background:var(--acc)}
+.bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{font:600 18px/1 inherit;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;min-height:54px;padding:0 20px;cursor:pointer;transition:transform .12s,background .12s}
+button.hover{background:rgba(94,224,255,.25);border-color:var(--acc)}
+button.flash{transform:scale(.92);background:var(--acc);color:#001018}
+.wbar,.wlinks{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.wbar{margin-bottom:10px}.wlinks{margin-top:10px}
+.btn{display:inline-flex;align-items:center;font:600 18px/1 inherit;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;min-height:54px;padding:0 20px}
+.wbox{position:relative;height:540px;border-radius:16px;overflow:hidden;background:#fff}
+.wbox iframe{position:relative;z-index:1;width:100%;height:100%;border:0;display:block;background:transparent}
+.wtip{position:absolute;inset:auto 16px 16px;z-index:0;color:#334;font-size:17px;text-align:center}
+.info h2{margin:2px 4px 10px;font-size:24px;line-height:1.1}
+.info p{margin:0 4px 9px;font-size:17px;color:#cdd5ea}
+.info b{color:var(--acc)}
+.clk{display:grid;gap:2px;padding:6px 10px}.clk b{font-size:64px;line-height:1;font-weight:700;letter-spacing:-.03em}.clk span{font-size:19px;color:#cdd5ea}
+.wx{display:grid;gap:6px;padding:4px 8px}
+.wxTop{display:flex;align-items:center;justify-content:space-between}
+.wxTop b{font-size:64px;line-height:1;font-weight:700;letter-spacing:-.03em}
+.wxTop span{font-size:54px;line-height:1}
+#wxC{font-size:20px;font-weight:600}
+.sub{font-size:16px;color:#aab4cc}
+.hrs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px;text-align:center;font-size:15px;color:#cdd5ea}
+.hrs div{background:rgba(255,255,255,.07);border-radius:12px;padding:6px 0}
+.hrs i{display:block;font-style:normal;font-size:22px}
+#hud{position:fixed;inset:0;z-index:6;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+#chip{display:inline-flex;gap:10px;align-items:center;background:rgba(0,0,0,.5);border-radius:999px;padding:7px 14px;font-size:13px;color:#dfe6f5}
+#chip i{width:9px;height:9px;border-radius:50%;background:#ff5d6c;display:inline-block}
+#chip i.ok{background:#3dff9a}
+#menuBtn{pointer-events:auto;position:absolute;right:14px;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;padding:0 26px}
+#menu{pointer-events:auto;position:absolute;left:12px;right:12px;bottom:max(92px,calc(env(safe-area-inset-bottom) + 82px));background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:16px;display:grid;gap:10px;max-width:520px;margin:auto;max-height:calc(100% - 150px);overflow:auto}
+#menu[hidden],.tbar[hidden],#ring[hidden],#shot[hidden]{display:none}
+.hudb{pointer-events:auto;position:absolute;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;width:62px;padding:0;font-size:24px}
+#shot{pointer-events:auto;position:absolute;inset:0;background:rgba(0,0,0,.88);display:grid;place-content:center;gap:12px;padding:24px;text-align:center;z-index:3}
+#shot img{max-width:84vw;max-height:66vh;border-radius:18px;border:1px solid rgba(255,255,255,.3);-webkit-touch-callout:default}
+#shot p{margin:0;color:#cdd5ea}
+.pctl{position:absolute;top:-92px;right:10px;display:flex;gap:12px}
+.pctl button{width:80px;min-height:80px;padding:0;font-size:40px;background:var(--glass)}
+#flatBar{top:auto;bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px))}
+#ring{position:absolute;left:0;top:0;width:0;height:0;pointer-events:auto;will-change:transform}
+.app{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;min-height:0;padding:0;border-radius:50%;font-size:26px;border:2px solid rgba(255,255,255,.3);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:pop .35s cubic-bezier(.2,1.4,.4,1) both}
+.app span{display:none;position:absolute;top:64px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 1px 4px #000}
+.rclose{width:52px;height:52px;margin:-26px 0 0 -26px;font-size:22px}
+.app.hover{transform:scale(1.18);border-color:#fff;z-index:2}.app.hover span{display:block;font-size:15px;background:rgba(0,0,0,.7);padding:3px 8px;border-radius:8px}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+.kout{min-height:60px;background:rgba(0,0,0,.45);border-radius:14px;padding:14px 18px;font-size:26px;margin-bottom:10px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.kcar{display:inline-block;width:2px;height:30px;background:var(--acc);margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.krow{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.key{min-width:62px;min-height:62px;padding:0;font-size:24px;border-radius:14px}
+.key.wide{min-width:260px;font-size:18px}
+.kgo{background:var(--acc);color:#001018}
+.krow button:not(.key){min-height:56px}
+#menu h3{margin:4px 0 0;font-size:15px;color:#aab4cc;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button.sel{border-color:var(--acc);color:var(--acc)}
+#url,#wurl,#castCode{flex:1;min-width:0;font:16px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:0 14px;min-height:54px}
+.tbar{pointer-events:auto;position:absolute;left:12px;right:12px;top:max(56px,calc(env(safe-area-inset-top) + 46px));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--glass);border-radius:22px;padding:10px;max-width:520px;margin:auto}
+.sw{width:54px;padding:0;border:3px solid rgba(255,255,255,.25)}
+.sw.sel{border-color:#fff}
+#score{font:700 22px/54px inherit;padding:0 10px}
+.ico{width:150px;padding:0;background:none;border:0;box-shadow:none;border-radius:38px}
+.ico button{width:150px;height:150px;border-radius:38px;font-size:74px;padding:0;border:3px solid rgba(255,255,255,.3);color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.4);touch-action:none}
+.ico button.hover{border-color:#fff;transform:scale(1.07)}
+.ico span{display:block;width:max-content;margin:10px auto 0;font-size:23px;font-weight:600;background:rgba(10,14,22,.78);border-radius:99px;padding:4px 14px}
+.tkTop{display:flex;align-items:center;gap:10px;margin-bottom:10px}.tkTop b{font-size:28px;margin-right:auto;padding-left:6px}
+.lane{border-radius:18px;background:rgba(255,255,255,.07);padding:10px;margin-bottom:10px;min-height:132px;border:2px solid transparent}
+.lane.over{border-color:var(--acc);background:rgba(94,224,255,.16)}
+.lane h4{margin:0 4px 8px;font-size:20px;display:flex;justify-content:space-between}.lane h4 i{font-style:normal;color:#aab4cc}
+.tk{display:flex;gap:12px;align-items:center;width:100%;text-align:left;min-height:62px;border-radius:14px;margin-top:6px;font-size:22px;line-height:1.2;padding:8px 14px;background:#f4f7ff;color:#101624;touch-action:none}
+.tk.hover{background:#c9f4ff}.tk::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:3px solid #1b7f96}
+.tk.done{opacity:.8;text-decoration:line-through}.tk.done::before{background:#1b7f96}.tk.lift{opacity:.25}
+.empty{color:#aab4cc;font-size:18px;margin:14px 6px}
+#ghost{position:absolute;left:0;top:0;width:min(290px,72vw);pointer-events:none;z-index:4;box-shadow:0 18px 40px rgba(0,0,0,.5);margin:0}
+.note{width:300px;min-height:260px;background:#ffd45e;color:#2a2100;border:0;border-radius:10px;padding:26px 22px;font-size:29px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.tasksp,.timerp{background:rgba(16,20,30,.96)}
+.tmr{text-align:center;padding:6px}.tmr b{display:block;font-size:112px;line-height:1.1;font-variant-numeric:tabular-nums}.tmr p{margin:0 0 12px;font-size:20px;color:#cdd5ea;min-height:28px}
+.tbarw{height:14px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 6px 14px}.tbarw i{display:block;height:100%;background:var(--acc)}
+#bin{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:120px;height:96px;border-radius:30px;background:var(--glass);border:2px dashed rgba(255,255,255,.5);display:none;place-content:center;text-align:center;font-size:34px;line-height:1.1}
+#bin small{display:block;font-size:14px}#bin.hot{background:#ff4057;border:2px solid #fff;transform:translateX(-50%) scale(1.14)}
+body.drag #bin{display:grid}body.drag :is(#menuBtn,.hudb){visibility:hidden}
+#toast button{pointer-events:auto;min-height:44px;margin:0 -6px 0 10px;background:var(--acc);color:#001018}#toast.off button{display:none}
+body.selfie #cam{transform:scaleX(-1)}
+#tkIn{flex:1 1 100%;min-width:0;font:16px inherit;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:0 14px;min-height:54px}
+#toast{position:absolute;z-index:5;left:50%;top:130px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:10px 16px;border-radius:14px;font-size:15px;opacity:0;transition:opacity .3s;width:max-content;max-width:88vw;text-align:center}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 0%,#12324a 0%,#05070c 60%)}
+#start .card{max-width:440px;text-align:left}
+#start h1{font-size:46px;line-height:1.02;margin:0 0 12px;letter-spacing:-.02em}
+#start h1 span{color:var(--acc)}
+#start p{color:#c3cce0;margin:0 0 14px;font-size:17px}
+#start ul{margin:0 0 22px;padding-left:20px;color:#c3cce0}
+#go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
+#st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<canvas id="gl" aria-label="3D workspace"></canvas>
 <video id="cam" playsinline muted autoplay></video>
+<canvas id="env"></canvas>
+<canvas id="gl"></canvas>
+<div id="world"></div>
+<canvas id="fx"></canvas>
+<canvas id="hands"></canvas>
 
-<section id="start">
-  <h1>Handspace</h1>
-  <p>Your tasks, floating around you. Pinch the air to grab, move and zoom them.</p>
-  <button class="primary" id="go">Start with camera</button>
-  <button class="plain" id="nocam">Use touch only</button>
-  <small id="startNote">Camera video stays on your phone.</small>
-</section>
-
-<div id="top" hidden>
-  <div id="hand" role="status">Starting…</div>
-  <button id="help">Gestures</button>
+<div id="hud">
+  <div id="chip"><i id="dot"></i><span id="chipT">Starting…</span></div>
+  <div class="tbar" id="drawBar" hidden>
+    <button class="sw sel" data-act="col" data-c="#5ee0ff" style="background:#5ee0ff"></button>
+    <button class="sw" data-act="col" data-c="#ff4f9a" style="background:#ff4f9a"></button>
+    <button class="sw" data-act="col" data-c="#ffd23f" style="background:#ffd23f"></button>
+    <button class="sw" data-act="col" data-c="#7dff6a" style="background:#7dff6a"></button>
+    <button data-act="penMode" id="penB">✎ Free</button><button data-act="undo">Undo</button><button data-act="clearDraw">Clear</button><button data-act="exitMode">Done</button>
+  </div>
+  <div class="tbar" id="flatBar" hidden><span style="align-self:center;padding:0 8px;font-weight:600">Touch mode: tap inside the player with your finger</span><button data-act="flatOff" class="kgo">Done</button></div>
+  <div class="tbar" id="gameBar" hidden>
+    <span id="score">0 · 60s</span><button data-act="exitMode">Quit game</button>
+  </div>
+  <div id="toast" class="off"><span></span><button id="undoB">Undo</button></div>
+  <div id="bin">🗑<small>Drop to remove</small></div>
+  <div id="ring" hidden></div>
+  <div id="menu" hidden>
+    <h3>Tasks and notes</h3>
+    <div class="row"><input id="tkIn" placeholder="Type a task or note" maxlength="90" autocomplete="off"><button data-act="tkAdd">Add task</button><button data-act="ntAdd">Add note</button><button data-act="tasks">Open tasks</button><button data-act="timer">Timer</button></div>
+    <h3>Play</h3>
+    <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
+    <h3>World</h3>
+    <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
+    <h3>PS5 cast</h3>
+    <div class="row"><input id="castCode" placeholder="6-digit code from Mac" inputmode="numeric" maxlength="6" autocomplete="off"><button data-act="castGo">Connect</button></div>
+    <h3>Browser</h3>
+    <div class="row"><input id="wurl" placeholder="Website or search" inputmode="url" autocomplete="off" autocapitalize="off"><button data-act="wOpenUrl">Open</button></div>
+    <h3>Screens</h3>
+    <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="flipCam">Flip camera</button><button data-act="beep">Sound test</button></div>
+    <h3>Drawings</h3>
+    <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
+    <h3>Play a YouTube link</h3>
+    <div class="row"><input id="url" placeholder="Paste a YouTube link" inputmode="url" autocomplete="off"><button data-act="load">Play</button></div>
+    <div class="row"><button data-act="close">Close menu</button></div>
+  </div>
+  <button id="menuBtn" data-act="menu">Menu</button>
+  <button id="shotBtn" class="hudb" data-act="snap" style="left:14px">📸</button>
+  <button id="sndBtn" class="hudb" data-act="sound" style="left:88px">🔊</button>
+  <div id="shot" hidden><img id="shotImg" alt="Hand-Space snapshot"><p>Long-press the picture to save it to Photos</p>
+    <div class="row" style="justify-content:center"><button id="shareB">Share</button><button data-act="shotClose">Close</button></div></div>
 </div>
-<nav id="bar" hidden>
-  <button id="bAR" aria-pressed="false">AR</button>
-  <button id="bVR" aria-pressed="true">VR</button>
-  <button id="bHome">Home</button>
-  <button id="bFlip">Flip</button>
-  <button id="bSplit">Headset</button>
-</nav>
-<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
 
-<dialog id="edit"><form method="dialog">
-  <h2 id="eTitle"></h2>
-  <textarea id="eText" maxlength="90" aria-labelledby="eTitle"></textarea>
-  <div class="row"><button class="plain" type="button" id="eCancel">Cancel</button><button class="primary" id="eSave">Save</button></div>
-</form></dialog>
-
-<dialog id="sheet">
-  <h2 tabindex="-1" autofocus style="outline:0">Hand gestures</h2>
-  <dl>
-    <dt>Point</dt><dd>Move the cursor</dd>
-    <dt>Quick pinch</dt><dd>Tap</dd>
-    <dt>Pinch and hold</dt><dd>Grab, then drag and drop</dd>
-    <dt>While holding</dt><dd>Hand closer to the camera zooms in, further away zooms out</dd>
-    <dt>Two-hand pinch</dt><dd>Zoom, and turn 3D models</dd>
-    <dt>Open palm, hold</dt><dd>Bring back the menu</dd>
-    <dt>Swipe open hand</dt><dd>Next or previous panel</dd>
-    <dt>Fist, hold</dt><dd>Close the panel in front</dd>
-    <dt>Thumbs up</dt><dd>Mark a task done, or start the timer</dd>
-  </dl>
-  <p>Touch works too: drag with one finger, zoom with two. Drop a note on the task board to make it a task. Drop a task on the timer to time it.</p>
-  <div class="row"><button class="primary" id="sClose">Got it</button></div>
-</dialog>
+<div id="start">
+  <div class="card">
+    <h1>Hand-<span>Space</span></h1>
+    <p>Screens, icons and tasks floating in your room. Pinch to grab them, drag and drop, and move your hand closer to zoom.</p>
+    <ul>
+      <li>Open this in Safari and allow camera, motion and location (for weather)</li>
+      <li>Hold the phone in one hand, keep your other hand in front of the back camera</li>
+      <li>Good light makes hand tracking much better</li>
+    </ul>
+    <button id="go">Start</button>
+    <div id="st"></div>
+    <p style="font-size:13px;margin:10px 0 0">Built on SK Vision by Sudhakaran (MIT licence)</p>
+  </div>
+</div>
 
 <script type="module">
 import * as THREE from 'three';
-
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const $ = id => document.getElementById(id);
-const V3 = THREE.Vector3, V2 = THREE.Vector2;
-const C = {ink:'#14292f',paper:'#fbf6ec',coral:'#ff5c3e',sun:'#ffc233',teal:'#0e8a7d',blue:'#2f74e0',deep:'#123c4a',mint:'#bfe6da'};
-const clamp = THREE.MathUtils.clamp;
-const ease = (k, dt) => 1 - Math.exp(-k * dt);
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-
-/* ---------- saved state ---------- */
-const KEY = 'handspace-1';
-let state = {
-  tasks: [{t:'Drag me to Doing',l:0},{t:'Pinch and hold to zoom an icon',l:0},{t:'Open the 3D shelf',l:1}],
-  notes: [], models: [], icons: {}
-};
-try { state = {...state, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
-let saveT;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }, 250); };
-
-/* ---------- renderer, cameras, lights ---------- */
-const renderer = new THREE.WebGLRenderer({canvas: $('gl'), antialias: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.autoClear = false;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, 1, .05, 400);
-const stereo = new THREE.StereoCamera(); stereo.aspect = .5; stereo.eyeSep = .06;
-scene.add(camera);
-scene.add(new THREE.HemisphereLight('#fff3df', '#5d7f86', 2.1));
-const key = new THREE.DirectionalLight('#fff', 2.2); key.position.set(1.5, 3, 2.5); scene.add(key);
-const world = new THREE.Group(); scene.add(world);   // everything the user can touch
-const env = new THREE.Group(); scene.add(env);       // the VR place
-
-let mode = 'vr', split = false, started = false;
-
-/* ---------- VR place: a deck on a lake at dusk ---------- */
+import {CSS3DRenderer, CSS3DObject} from 'three/addons/renderers/CSS3DRenderer.js';
 {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 p;
-      void main(){ vec3 d=normalize(p); float h=d.y;
-        vec3 a=vec3(1.,.80,.52), b=vec3(.96,.48,.36), c=vec3(.20,.42,.50), e=vec3(.06,.20,.27);
-        vec3 col=mix(a,b,smoothstep(0.,.22,h)); col=mix(col,c,smoothstep(.14,.5,h)); col=mix(col,e,smoothstep(.45,1.,h));
-        vec3 s=normalize(vec3(.28,.17,-1.)); float k=dot(d,s);
-        col=mix(col,vec3(1.,.93,.74),smoothstep(.9925,.9935,k)); col+=vec3(.35,.18,.05)*pow(max(k,0.),24.);
-        gl_FragColor=vec4(col,1.); }`
-  }));
-  env.add(sky);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(190, 48), new THREE.MeshBasicMaterial({color:'#c9705a'}));
-  water.rotation.x = -Math.PI/2; water.position.y = -2.4; env.add(water);
-  const ridge = (r, hMax, col, n, seed) => {
-    const pos = []; const rnd = i => { const x = Math.sin((i % n) * 127.1 + seed) * 43758.5; return x - Math.floor(x); };
-    for (let i = 0; i < n; i++) {
-      const a = i/n*6.2832, b = (i+1)/n*6.2832, ha = -2.4+hMax*(.25+.75*rnd(i)), hb = -2.4+hMax*(.25+.75*rnd(i+1));
-      const A=[Math.cos(a)*r,-2.4,Math.sin(a)*r],B=[Math.cos(b)*r,-2.4,Math.sin(b)*r],A2=[A[0],ha,A[2]],B2=[B[0],hb,B[2]];
-      pos.push(...A,...B,...B2,...A,...B2,...A2);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    env.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: col, side: THREE.DoubleSide})));
+const $ = s => document.querySelector(s);
+const cam = $('#cam'), env = $('#env'), hc = $('#hands'), fxc = $('#fx');
+const hx = hc.getContext('2d'), ex = env.getContext('2d'), fx = fxc.getContext('2d');
+let W = innerWidth, H = innerHeight;
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/* ---------- renderers: CSS3D for screens, WebGL for 3D objects ---------- */
+const camera = new THREE.PerspectiveCamera(66, W / H, 1, 20000);
+const scene = new THREE.Scene(), glScene = new THREE.Scene();
+const css = new CSS3DRenderer(); $('#world').appendChild(css.domElement);
+const gl = new THREE.WebGLRenderer({canvas: $('#gl'), alpha: true, antialias: true});
+gl.setPixelRatio(DPR); gl.setClearColor(0x000000, 0);
+glScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 1600, 900); glScene.add(sun);
+function resize(){
+  W = innerWidth; H = innerHeight;
+  camera.aspect = W / H; camera.updateProjectionMatrix();
+  css.setSize(W, H); gl.setSize(W, H, false);
+  for (const c of [hc, env, fxc]){ c.width = W * DPR; c.height = H * DPR; }
+  for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+const focal = () => (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+
+/* ---------- phone motion -> camera direction ---------- */
+let ori = null, motionOK = false;
+const qT = new THREE.Quaternion(), qz = new THREE.Quaternion(), E = new THREE.Euler();
+const q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), Z = new THREE.Vector3(0, 0, 1);
+addEventListener('deviceorientation', e => { if (e.alpha != null) ori = e; });
+function updCam(){
+  if (ori){
+    const d = Math.PI / 180, so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
+    E.set(ori.beta * d, ori.alpha * d, -ori.gamma * d, 'YXZ');
+    qT.setFromEuler(E); qT.multiply(q1); qT.multiply(qz.setFromAxisAngle(Z, -so));
+    if (camera.quaternion.angleTo(qT) > 0.004) camera.quaternion.slerp(qT, 0.4);
+  }
+  camera.updateMatrixWorld();
+}
+const tv = new THREE.Vector3();
+function scrOf(v){ tv.copy(v).project(camera); return [(tv.x + 1) / 2 * W, (1 - tv.y) / 2 * H, tv.z]; }
+function rayDir(x, y){ return new THREE.Vector3(x / W * 2 - 1, -(y / H) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize(); }
+function fwd(){ return new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); }
+function flatFwd(){ const f = fwd(); f.y *= 0.5; return f.normalize(); }
+
+/* ---------- floating screens ---------- */
+const panels = [];
+function makePanel(html, w, cls, dist){
+  const el = document.createElement('div');
+  el.className = 'panel ' + (cls || ''); el.style.width = w + 'px'; el.innerHTML = html;
+  const o = new CSS3DObject(el); o.userData.dist = dist || 1600; el._obj = o; scene.add(o); panels.push(o); return o;
+}
+const q = (o, s) => o.element.querySelector(s);
+const vid = makePanel(`
+  <div class="scr"><iframe class="yt" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+  <div class="grab"></div>
+  <div class="bar">
+    <button data-act="back">−10s</button><button data-act="play" class="playB">Play</button><button data-act="fwd">+10s</button>
+    <button data-act="flat" data-p="vid">👆 Touch</button><button data-act="mute" class="muteB">Sound on</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
+  </div>`, 760, '', 1950);
+const info = makePanel(`
+  <h2>Hand controls</h2>
+  <p><b>Point</b> your index finger at a button and hold still to click</p>
+  <p><b>Quick pinch</b> also clicks</p>
+  <p><b>Pinch + hold</b> grabs an icon, screen, note, task or 3D object. Move to drag, open your fingers to drop</p>
+  <p><b>While holding</b>, bring your hand closer to the camera to zoom in, further to zoom out</p>
+  <p><b>Both hands pinching</b>, pull apart to resize, twist to turn 3D objects</p>
+  <p><b>Open palm, hold still</b> for the app ring. Drag an app out of it to leave its icon in your room</p>
+  <p><b>Swipe</b> an open hand for the next screen</p>
+  <p><b>Fist</b> closes, <b>thumbs up</b> finishes a task or starts the timer</p>`, 400, 'info');
+const web = makePanel(`
+  <div class="wbar"><button data-act="wBack">Back</button><button data-act="wReload">Reload</button>
+    <a class="btn wOpen" target="_blank" rel="noopener">Open in Safari</a><button data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
+  <div class="wbox"><iframe class="wf" referrerpolicy="no-referrer"></iframe><div class="wtip">Blank page? That site blocks being opened inside other apps. Tap "Open in Safari".</div></div>
+  <div class="wlinks">${[['Wikipedia','https://en.m.wikipedia.org/wiki/Virtual_reality'],['Maps','https://maps.google.com/maps?q=London&output=embed'],['OpenStreetMap','https://www.openstreetmap.org/export/embed.html?bbox=-0.30,51.42,-0.05,51.56&layer=mapnik'],['Hacker News','https://news.ycombinator.com/'],['Example','https://example.com/']]
+    .map(([n, u]) => `<button data-act="wGo" data-u="${u}">${n}</button>`).join('')}</div>`, 720, 'webp', 1300);
+web.element.hidden = true;
+const KROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const kb = makePanel(`<div class="kout"><span class="ktext"></span><i class="kcar"></i></div>
+  ${KROWS.map(r => `<div class="krow">${[...r].map(c => `<button class="key" data-act="key" data-k="${c}">${c}</button>`).join('')}</div>`).join('')}
+  <div class="krow"><button class="key" data-act="key" data-k=".">.</button><button class="key" data-act="key" data-k="/">/</button><button class="key wide" data-act="key" data-k=" ">space</button><button class="key" data-act="key" data-k="-">-</button><button class="key" data-act="bksp">⌫</button></div>
+  <div class="krow"><button data-act="kClear">Clear</button><button data-act="kGo" class="kgo">Search / Go</button><button data-act="kYT">Play YT link</button><button data-act="kStock">Stock chart</button><button data-act="kClose">Close</button></div>
+  <div class="krow"><button data-act="kTask" class="kgo">Add as task</button><button data-act="kNote" class="kgo">Add as note</button></div>`, 760, 'kbp', 1350);
+kb.element.hidden = true;
+const PLAYLISTS = [['Top Hits', '37i9dQZF1DXcBWIGoYBM5M'], ['Top 50 India', '37i9dQZEVXbLZ52XmnySJg'], ['Top 50 Global', '37i9dQZEVXbMDoHDwVN2tF'], ['Lofi beats', '37i9dQZF1DWWQRwui0ExPn']];
+const sp = makePanel(`
+  <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">♫ Spotify</b><button data-act="flat" data-p="sp">👆 Touch</button><button data-act="spClose">Close</button></div>
+  <div class="wbox" style="height:380px;background:#121212"><div class="spHost"></div></div>
+  <div class="bar" style="margin-top:10px"><button data-act="spBack">−15s</button><button data-act="spToggle" class="spPlay">Play</button><button data-act="spFwd">+15s</button></div>
+  <div class="wlinks">${PLAYLISTS.map(([n, id]) => `<button data-act="spList" data-id="${id}">${n}</button>`).join('')}</div>`, 720, 'spp', 1300);
+sp.element.hidden = true;
+let spCtl = null, spPaused = true, spPos = 0, spQueued = null;
+function spInit(){
+  if (window._spLoading) return; window._spLoading = true;
+  window.onSpotifyIframeApiReady = api => {
+    const host = q(sp, '.spHost');
+    api.createController(host, {uri: 'spotify:playlist:' + PLAYLISTS[0][1], width: '100%', height: '380'}, c => {
+      spCtl = c;
+      c.addListener('playback_update', e => { spPaused = e.data.isPaused; spPos = e.data.position / 1000; q(sp, '.spPlay').textContent = spPaused ? 'Play' : 'Pause'; });
+      if (spQueued){ c.loadUri(spQueued); spQueued = null; }
+    });
   };
-  ridge(150, 26, '#a85a52', 46, 3); ridge(110, 15, '#6b4a52', 38, 9); ridge(80, 7, '#2f4650', 64, 5);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
-  for (let i = 0; i < 8; i++) { g.fillStyle = ['#7a4a38','#85533f','#734433','#8c5a45'][i*3%4]; g.fillRect(0, i*64, 512, 64); g.fillStyle = '#3d221b'; g.fillRect(0, i*64, 512, 4); g.fillRect((i*173)%512, i*64, 4, 64); }
-  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(4, 4); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, .25, 40), new THREE.MeshStandardMaterial({map: tx, roughness: .9}));
-  deck.position.y = -1.75; env.add(deck);
-  const postG = new THREE.CylinderGeometry(.05,.05,.8,8), postM = new THREE.MeshStandardMaterial({color:'#4b2d24'}), lampG = new THREE.SphereGeometry(.09,16,12), lampM = new THREE.MeshBasicMaterial({color:'#ffe2a0'});
-  for (let i = 0; i < 14; i++) { const a = i/14*6.2832+.2, p = new THREE.Mesh(postG, postM), l = new THREE.Mesh(lampG, lampM); p.position.set(Math.cos(a)*4.35,-1.25,Math.sin(a)*4.35); l.position.set(p.position.x,-.8,p.position.z); env.add(p, l); }
+  const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true;
+  sc.onerror = () => toast('Spotify could not load right now'); document.head.appendChild(sc);
 }
-
-/* ---------- camera feed as background ---------- */
-const video = $('cam');
-const bgScene = new THREE.Scene(), bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const vTex = new THREE.VideoTexture(video); vTex.colorSpace = THREE.SRGBColorSpace;
-const bgGeo = new THREE.PlaneGeometry(2, 2);
-bgScene.add(new THREE.Mesh(bgGeo, new THREE.MeshBasicMaterial({map: vTex, depthTest: false, depthWrite: false})));
-let stream = null, facing = 'environment', mirrored = false;
-const viewAspect = () => split ? innerWidth/2/innerHeight : innerWidth/innerHeight;
-function coverFrac() { const va = (video.videoWidth||4)/(video.videoHeight||3), A = viewAspect(); return va > A ? [A/va, 1] : [1, va/A]; }
-function fitBg() {
-  const [fx, fy] = coverFrac(), u0 = .5-fx/2, u1 = .5+fx/2, v0 = .5-fy/2, v1 = .5+fy/2, uv = bgGeo.attributes.uv;
-  const L = mirrored ? u1 : u0, R = mirrored ? u0 : u1;
-  uv.setXY(0, L, v1); uv.setXY(1, R, v1); uv.setXY(2, L, v0); uv.setXY(3, R, v0); uv.needsUpdate = true;
+/* PS5 cast: Mac (PS Remote Play window) -> WebRTC -> this screen */
+const ps = makePanel(`
+  <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">🎮 PS5</b>
+    <button data-act="psCode">Enter code</button><button data-act="gameMode" class="gmB">⚡ Game mode</button><button data-act="psUnmute" class="psSnd">🔊 Sound</button><button data-act="psClose">Close</button></div>
+  <div class="scr"><canvas class="castC" width="1280" height="720"></canvas></div>
+  <p class="sub psSt" style="margin:10px 6px 0">On your Mac open <b>${new URL("cast.html", location.href).href.replace(/^https?:\/\//, "")}</b> (Chrome is best), then Menu → PS5 cast → type the code.</p>`, 960, 'psp', 1950);
+ps.element.hidden = true;
+let castPeer = null;
+/* the stream plays in a tiny hidden <video>; frames are painted onto a canvas in the 3D screen
+   (iPhone drops video pictures inside tilted 3D layers, canvases don't have that bug) */
+const castV = document.createElement('video');
+castV.playsInline = true; castV.muted = true; castV.autoplay = true; castV.setAttribute('playsinline', '');
+castV.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+document.body.appendChild(castV);
+const castC = q(ps, '.castC'), castX = castC.getContext('2d');
+function paintCast(){
+  if (castV.readyState >= 2 && !ps.element.hidden){
+    const vw = castV.videoWidth || 16, vh = castV.videoHeight || 9, k = Math.min(1280 / vw, 720 / vh), w = vw * k, h = vh * k;
+    castX.fillStyle = '#000'; castX.fillRect(0, 0, 1280, 720);
+    castX.drawImage(castV, (1280 - w) / 2, (720 - h) / 2, w, h);
+  }
+  if (castV.requestVideoFrameCallback) castV.requestVideoFrameCallback(paintCast); else requestAnimationFrame(paintCast);
 }
-async function openCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('insecure');
-  stream?.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: facing}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}});
-  video.srcObject = stream; await video.play();
-  const real = stream.getVideoTracks()[0].getSettings().facingMode;
-  mirrored = (real || facing) === 'user'; fitBg();
+const PH = (() => { const h = new URLSearchParams(location.search).get('ph'); if (!h) return {}; const [host, port] = h.split(':'); return {host, port: +port, path: '/', secure: false}; })();
+const psSt = t => { q(ps, '.psSt').textContent = t; };
+function loadScript(src){ return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+async function castConnect(code){
+  if (!/^\d{6}$/.test(code)) return toast('Type the 6-digit code shown on your Mac');
+  front(ps); psSt('Connecting…');
+  try { await loadScript('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'); } catch { return psSt('Could not load the connection helper. Check your internet'); }
+  if (castPeer) castPeer.destroy();
+  castPeer = new Peer({...PH, config: {iceServers: [{urls: 'stun:stun.l.google.com:19302'}]}});
+  castPeer.on('open', id => {
+    const c = castPeer.connect('skvision-cast-' + code, {reliable: true});
+    c.on('open', () => { c.send({hello: id}); psSt('Connected to Mac. Waiting for video… (click Start casting on the Mac)'); });
+  });
+  castPeer.on('call', call => {
+    call.answer();
+    call.on('stream', st => {
+      const lowLag = () => { try { for (const r of call.peerConnection.getReceivers()){ if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0; if ('playoutDelayHint' in r) r.playoutDelayHint = 0; } } catch {} };
+      lowLag(); setTimeout(lowLag, 2000);
+      const first = !castV.srcObject; castV.srcObject = st; castV.play().catch(() => {}); if (first) paintCast(); psSt('Live 🎮 Tap 🔊 Sound once for audio'); });
+    call.on('close', () => psSt('Stream ended. Click Start casting on the Mac again'));
+  });
+  castPeer.on('error', e => psSt(e.type === 'peer-unavailable' ? 'No Mac found with that code. Check the code on the cast page' : 'Connection problem: ' + e.type));
 }
-
-/* ---------- sizing ---------- */
-function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = split ? innerWidth/innerHeight : viewAspect();
-  camera.fov = split ? 60 : innerWidth > innerHeight ? 52 : 65;
-  camera.updateProjectionMatrix(); fitBg();
+function psSound(){ const v = castV; if (!v.srcObject) return false; v.muted = false; v.volume = 1; v.play().catch(() => {}); q(ps, '.psSnd').textContent = '🔊 On'; return true; }
+const SYMS = [['Apple', 'NASDAQ:AAPL'], ['Nvidia', 'NASDAQ:NVDA'], ['Tesla', 'NASDAQ:TSLA'], ['Bitcoin', 'BITSTAMP:BTCUSD'], ['Ethereum', 'BITSTAMP:ETHUSD'], ['USD/INR', 'FX_IDC:USDINR'], ['Gold', 'TVC:GOLD'], ['Crude oil', 'TVC:USOIL']];
+const INDIA = [['NIFTY 50', 'NSE:NIFTY'], ['Bank Nifty', 'NSE:BANKNIFTY'], ['Reliance', 'NSE:RELIANCE'], ['TCS', 'NSE:TCS'], ['HDFC Bank', 'NSE:HDFCBANK']];
+const stocks = makePanel(`
+  <div class="wbar"><b class="stTitle" style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">Markets</b>
+    <button data-act="stOverview">Market overview</button><button data-act="stClose">Close</button></div>
+  <div class="wbox" style="background:#131722"><iframe class="stf" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  <div class="wlinks">${SYMS.map(([n, s]) => `<button data-act="stSym" data-s="${s}" data-n="${n}">${n}</button>`).join('')}</div>
+  <p class="sub" style="margin:10px 6px 6px">Indian stocks (NSE/BSE) can't be shown inside other apps. Tap one with your finger to open it in TradingView:</p>
+  <div class="wlinks">${INDIA.map(([n, s]) => `<a class="btn" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(s)}">${n} ↗</a>`).join('')}</div>`, 760, 'stockp', 1300);
+stocks.element.hidden = true;
+function stockChart(sym, name){
+  q(stocks, '.stTitle').textContent = name || sym;
+  q(stocks, '.stf').src = 'https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(sym) + '&interval=D&theme=dark&style=1&locale=in&hidesidetoolbar=1&symboledit=1&saveimage=0&withdateranges=1';
 }
-addEventListener('resize', resize);
-video.addEventListener('resize', fitBg);
-
-/* ---------- head tracking ---------- */
-const sensor = {on: false, q: new THREE.Quaternion(), first: false};
-let lookYaw = 0, lookPitch = 0;
-{
-  const e = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), z = new V3(0, 0, 1), R = Math.PI/180;
-  addEventListener('deviceorientation', ev => {
-    if (ev.alpha == null || ev.beta == null) return;
-    const o = (screen.orientation?.angle ?? window.orientation ?? 0) * R;
-    e.set(ev.beta*R, ev.alpha*R, -ev.gamma*R, 'YXZ');
-    sensor.q.setFromEuler(e).multiply(q1).multiply(q0.setFromAxisAngle(z, -o));
-    if (!sensor.on) { sensor.on = true; sensor.first = true; }
+function stockOverview(){
+  q(stocks, '.stTitle').textContent = 'Markets';
+  const cfg = {colorTheme: 'dark', dateRange: '1D', showChart: true, locale: 'en', isTransparent: false, width: '100%', height: '100%',
+    tabs: [{title: 'US', symbols: [{s: 'NASDAQ:AAPL', d: 'Apple'}, {s: 'NASDAQ:NVDA', d: 'Nvidia'}, {s: 'NASDAQ:MSFT', d: 'Microsoft'}, {s: 'NASDAQ:TSLA', d: 'Tesla'}]},
+           {title: 'Crypto', symbols: [{s: 'BITSTAMP:BTCUSD', d: 'Bitcoin'}, {s: 'BITSTAMP:ETHUSD', d: 'Ethereum'}]},
+           {title: 'Forex & gold', symbols: [{s: 'FX_IDC:USDINR', d: 'USD/INR'}, {s: 'FX:EURUSD', d: 'EUR/USD'}, {s: 'TVC:GOLD', d: 'Gold'}, {s: 'TVC:USOIL', d: 'Crude oil'}]}]};
+  q(stocks, '.stf').src = 'https://s.tradingview.com/embed-widget/market-overview/?locale=en#' + encodeURIComponent(JSON.stringify(cfg));
+}
+/* ---------- tasks, notes, timer and floating icons ---------- */
+let TD = [{t: 'Drag me to Doing', l: 0}, {t: 'Pinch, hold and zoom an icon', l: 0}, {t: 'Give a thumbs up', l: 1}];
+try { TD = JSON.parse(localStorage.getItem('hs-tasks')) || TD; } catch {}
+const LANES = ['To do', 'Doing', 'Done'];
+const tasksP = makePanel(`<div class="tkTop"><b>Tasks</b><button data-act="kb">Add</button><button data-act="tkClose">Close</button></div>
+  ${LANES.map((n, i) => `<div class="lane" data-l="${i}"><h4>${n}<i></i></h4><div class="lst"></div></div>`).join('')}`, 600, 'tasksp', 1080);
+tasksP.element.hidden = true;
+function drawTasks(){
+  try { localStorage.setItem('hs-tasks', JSON.stringify(TD)); } catch {}
+  tasksP.element.querySelectorAll('.lane').forEach((L, l) => {
+    const ts = TD.filter(t => t.l === l), lst = L.querySelector('.lst'); lst.textContent = '';
+    L.querySelector('h4 i').textContent = ts.length > 4 ? `${ts.length}, newest 4 shown` : ts.length;
+    ts.slice(-4).forEach(t => { const b = document.createElement('button'); b.className = 'tk' + (l === 2 ? ' done' : ''); b.dataset.act = 'tkTap'; b.textContent = t.t; b._t = t; lst.append(b); });
+    if (!ts.length) lst.innerHTML = '<p class="empty">Drop a task here</p>';
   });
 }
-const fwd = new V3();
-function viewAngles() { fwd.set(0, 0, -1).applyQuaternion(camera.quaternion); return {yaw: Math.atan2(fwd.x, -fwd.z), pitch: Math.asin(clamp(fwd.y, -1, 1))}; }
+function moveTask(t, l){ const was = t.l; TD = TD.filter(x => x !== t).concat(t); t.l = l; drawTasks(); if (l === 2 && was !== 2){ party(tasksP); ping([523, 659, 784]); } }
+function addTask(t){ TD.push({t, l: 0}); drawTasks(); front(tasksP); toast('Task added'); }
+const NOTE_COL = ['#ffd45e', '#ff9c85', '#9fdccb', '#a9c8fa'], notes = [];
+function addNote(t, d){
+  const o = makePanel('', 300, 'note', d ? d.d : 1150); o.element.textContent = t; o.userData.note = t; o.userData.c = d ? d.c : notes.length % 4;
+  o.element.style.background = NOTE_COL[o.userData.c]; notes.push(o);
+  if (d && d.p) place(o, abs(d.p), d.d); else front(o, (Math.random() - .5) * .12, (Math.random() - .5) * .16);
+  return o;
+}
+function dropPanel(o){ for (const a of [panels, notes, icons]){ const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } scene.remove(o); o.element.remove(); }
+const timerP = makePanel(`<div class="tkTop"><b>Timer</b><button data-act="tmClose">Close</button></div><div class="tmr"><b class="tmT">5:00</b><div class="tbarw"><i></i></div><p class="tmL"></p>
+  <div class="bar"><button data-act="tmAdd" data-n="-60">−1 min</button><button data-act="tmAdd" data-n="60">+1 min</button><button data-act="tmAdd" data-n="300">+5 min</button><button data-act="tmGo" class="kgo tmB">Start</button></div></div>`, 560, 'timerp', 1100);
+timerP.element.hidden = true;
+const tm = {left: 300, total: 300, end: 0, on: false, label: ''};
+function tmDraw(){ const n = Math.ceil(tm.left); q(timerP, '.tmT').textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; q(timerP, '.tbarw i').style.width = 100 * tm.left / tm.total + '%'; q(timerP, '.tmL').textContent = tm.label || 'Drop a task here to time it'; q(timerP, '.tmB').textContent = tm.on ? 'Pause' : 'Start'; }
+function tmSet(n){ tm.left = Math.min(5999, Math.max(0, n)); tm.total = Math.max(1, tm.left); tm.end = Date.now() + tm.left * 1000; tmDraw(); }
+function tmGo(){ if (!tm.on && tm.left <= 0) tmSet(300); tm.on = !tm.on; tm.end = Date.now() + tm.left * 1000; tmDraw(); }
+setInterval(() => { if (!tm.on) return; tm.left = Math.max(0, (tm.end - Date.now()) / 1000); if (!tm.left){ tm.on = false; ping([880, 880, 880, 880], .25); toast('Time’s up' + (tm.label ? ': ' + tm.label : '')); front(timerP); party(timerP); } tmDraw(); }, 250);
+tmDraw();
+let AC = null;
+function ping(fs, gap = .09){ if (!AC) return; fs.forEach((f, i) => { const t = AC.currentTime + i * gap, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .2); }); }
+function party(o){ if (o.element.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return; const [x, y, z] = scrOf(o.position); if (z > 1) return; for (let k = 0; k < 36; k++){ const a = Math.random() * 7, v = 120 + Math.random() * 320; parts.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, l: .9, c: ['#5ee0ff', '#ffd23f', '#ff4f9a', '#7dff6a'][k % 4]}); } }
+/* icons: small panels you can open, drag anywhere and zoom */
+const icons = [], DEF_ICONS = [['tasks', -.17, -.215], ['noteNew', 0, -.215], ['timer', .17, -.215], ['draw', -.17, -.365], ['obj', 0, -.365], ['ytHere', .17, -.365]];
+function addIcon(a, u, d){
+  const app = APPS.find(x => x[3] === a && (x[4] || '') === (u || '')); if (!app) return null;
+  const o = makePanel('<button></button><span></span>', 150, 'ico', d ? d.d : 1500), b = o.element.firstChild;
+  b.dataset.act = a; if (u) b.dataset.u = u; b.textContent = app[1]; b.style.background = app[2]; b.setAttribute('aria-label', app[0]); o.element.lastChild.textContent = app[0];
+  o.userData.icon = {a, u: u || ''}; icons.push(o); if (d && d.p) place(o, abs(d.p), d.d); return o;
+}
+function defaultIcons(){
+  icons.slice().forEach(dropPanel); const f = flatFwd(); f.y = 0; f.normalize();
+  for (const [a, x, y] of DEF_ICONS){ const o = addIcon(a); place(o, f.clone().applyAxisAngle(UP, -x).multiplyScalar(Math.cos(y)).add(new THREE.Vector3(0, Math.sin(y), 0)), 1500); }
+}
+let fingerT = 0; addEventListener('pointerdown', () => { fingerT = performance.now(); }, true);
+const byFinger = () => performance.now() - fingerT < 900;
+let kText = '';
+const kShow = () => { q(kb, '.ktext').textContent = kText; };
+function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
+const webHist = [];
+function openWeb(u, push = true){
+  if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
+  if (push) webHist.push(u);
+  q(web, '.wf').src = u; q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Safari');
+  if (web.element.hidden) front(web);
+}
+const clock = makePanel(`<div class="clk"><b class="t">--:--</b><span class="d"></span></div>`, 330, 'clockp');
+const wx = makePanel(`<div class="wx"><div class="wxTop"><b class="wxT">--°</b><span class="wxI">⛅</span></div>
+  <div id="wxC" class="wxC">Getting weather…</div><div class="sub wxL"></div><div class="hrs wxH"></div></div>`, 380, 'wxp');
 
-/* world yaw: local angle θ appears at θ - world.rotation.y */
-const swivel = {yaw: 0, y: 0};
-let station = 0;                        // local yaw of what we're facing
-function face(localYaw, snap) {
-  const v = viewAngles(); station = localYaw;
-  swivel.yaw = world.rotation.y + wrap(localYaw - v.yaw - world.rotation.y);
-  swivel.y = clamp(Math.tan(v.pitch) * 2, -1.3, 1);
-  if (snap) { world.rotation.y = swivel.yaw; world.position.y = swivel.y; }
+function tickClock(){
+  const d = new Date();
+  q(clock, '.t').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  q(clock, '.d').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'short'});
 }
-const sph = (yaw, pitch, d, out = new V3()) => out.set(Math.sin(yaw)*Math.cos(pitch)*d, Math.sin(pitch)*d, -Math.cos(yaw)*Math.cos(pitch)*d);
+tickClock(); setInterval(tickClock, 5000);
 
-/* ---------- canvas panels ---------- */
-const PX = 900;                         // canvas pixels per metre; draw code uses millimetres
-function rr(g, x, y, w, h, r, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } }
-function roundShape(w, h, r) { const s = new THREE.Shape(), x = -w/2, y = -h/2; s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.absarc(x+w-r,y+r,r,-Math.PI/2,0); s.lineTo(x+w,y+h-r); s.absarc(x+w-r,y+h-r,r,0,Math.PI/2); s.lineTo(x+r,y+h); s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI); s.lineTo(x,y+r); s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5); return s; }
-function text(g, s, x, y, size, col, weight = 500, align = 'left') { g.font = `${weight} ${size}px Rubik,system-ui,sans-serif`; g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); }
-function lines(g, s, w, size, max, weight = 500) {
-  g.font = `${weight} ${size}px Rubik,system-ui,sans-serif`; const out = []; let cur = '';
-  const words = s.split(/\s+/).flatMap(x => { const p = []; while (x && g.measureText(x).width > w) { let n = x.length; while (n > 1 && g.measureText(x.slice(0, n)).width > w) n--; p.push(x.slice(0, n)); x = x.slice(n); } if (x) p.push(x); return p; });
-  for (const word of words) { const t = cur ? cur+' '+word : word; if (g.measureText(t).width > w && cur) { out.push(cur); cur = word; } else cur = t; }
-  if (cur) out.push(cur);
-  if (out.length > max) { out.length = max; out[max-1] = out[max-1].replace(/.{0,2}$/, '…'); }
-  return out;
+function place(o, dir, dist){ o.position.copy(dir).normalize().multiplyScalar(dist); o.lookAt(0, 0, 0); }
+function layout(){
+  const f = flatFwd();
+  place(vid, fwd(), vid.userData.dist);
+  place(info, f.clone().applyAxisAngle(UP, -1.3), info.userData.dist);
+  place(web, f.clone().applyAxisAngle(UP, -0.7), web.userData.dist);
+  place(clock, f.clone().applyAxisAngle(UP, 0.6).add(new THREE.Vector3(0, .22, 0)), clock.userData.dist);
+  place(wx, f.clone().applyAxisAngle(UP, 0.6).add(new THREE.Vector3(0, -.2, 0)), wx.userData.dist);
 }
-/* A panel: w,h in metres, draw(g, btn) paints in mm; btn() registers a tap area */
-function makePanel(w, h, draw, radius = .05) {
-  const cv = document.createElement('canvas'); cv.width = w*PX; cv.height = h*PX;
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const geo = new THREE.ShapeGeometry(roundShape(w, h, radius), 8), p = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i)/w+.5, p.getY(i)/h+.5);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map: tex}));
-  const g = cv.getContext('2d'); m.userData.panel = m; m.buttons = []; m.hot = null; m.w = w; m.h = h;
-  m.redraw = () => {
-    m.buttons = []; g.setTransform(PX/1000, 0, 0, PX/1000, 0, 0); g.clearRect(0, 0, w*1000, h*1000);
-    draw(g, (id, x, y, bw, bh, label, act, o = {}) => {
-      m.buttons.push({id, x, y, w: bw, h: bh, act}); const hot = m.hot === id;
-      rr(g, x, y, bw, bh, o.r ?? Math.min(bh/2, 26), hot ? C.sun : o.bg ?? '#14292f1a');
-      if (label) text(g, label, x+bw/2, y+bh/2+2, o.size ?? 44, hot ? C.ink : o.fg ?? C.ink, 500, 'center');
-    });
-    tex.needsUpdate = true;
-  };
-  m.at = u => { const x = u.x*w*1000, y = (1-u.y)*h*1000; return m.buttons.find(b => x >= b.x-8 && x <= b.x+b.w+8 && y >= b.y-8 && y <= b.y+b.h+8) || null; };
-  m.free = () => { tex.dispose(); geo.dispose(); m.material.dispose(); };
-  m.redraw(); return m;
-}
+function resizeP(o, k){ o.userData.dist = THREE.MathUtils.clamp(o.userData.dist * k, 420, 3000); place(o, o.position.clone(), o.userData.dist); }
 
-/* ---------- items ---------- */
-const items = new Set();
-function addItem(obj, o) {
-  const it = {obj, s: 1, pos: new V3(), home: world, drag: true, zoom: true, face: true, rot: 0, ...o};
-  obj.traverse(c => { c.userData.item = it; });
-  it.home.add(obj); obj.position.copy(it.pos); obj.scale.setScalar(.001); items.add(it); return it;
-}
-function removeItem(it) {
-  items.delete(it); if (it.ondelete) it.ondelete();
-  it.gone = true; it.obj.parent?.remove(it.obj);
-  it.obj.traverse(c => { if (c.free) c.free(); else if (c.geometry) { c.geometry.dispose(); c.material?.dispose?.(); } });
-}
-const inFront = (d = 1.5, up = 0, side = 0) => world.worldToLocal(new V3(side, up, -d).applyQuaternion(camera.quaternion));
-
-/* ---------- menu icons ---------- */
-const std = (color, rough = .45) => new THREE.MeshStandardMaterial({color, roughness: rough});
-const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
-const tileG = new THREE.ExtrudeGeometry(roundShape(.25, .25, .07), {depth: .035, bevelSize: .012, bevelThickness: .012, bevelSegments: 4, curveSegments: 10});
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const glyph = {
-  tasks() { const g = new THREE.Group(), m = std(C.paper); const a = mesh(box(.042,.09,.03), m, -.047, -.02), b = mesh(box(.042,.18,.03), m, .025, .015); a.rotation.z = .78; b.rotation.z = -.78; g.add(a, b); return g; },
-  notes() { const g = new THREE.Group(); const a = mesh(box(.15,.15,.012), std(C.coral), .012, -.012, -.004), b = mesh(box(.15,.15,.012), std(C.paper), -.008, .01, .014); a.rotation.z = -.16; b.rotation.z = .05; g.add(a, b); [.04, .01, -.02].forEach((y, i) => g.add(mesh(box(i === 2 ? .06 : .1, .011, .006), std(C.ink), i === 2 ? -.028 : -.008, y, .023))); return g; },
-  timer() { const g = new THREE.Group(), f = mesh(new THREE.CylinderGeometry(.088,.088,.022,36), std(C.paper)); f.rotation.x = Math.PI/2; const h1 = mesh(box(.015,.065,.01), std(C.ink), 0, .026, .016), h2 = mesh(box(.015,.048,.01), std(C.ink), .018, -.008, .016); h2.rotation.z = -2; h2.position.set(.02, -.008, .016); g.add(f, h1, h2, mesh(box(.034,.026,.02), std(C.paper), 0, .1, 0)); return g; },
-  draw() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(.027,.027,.12,6), std(C.sun), 0, .022)); const c = mesh(new THREE.ConeGeometry(.027,.05,6), std(C.paper), 0, -.063); c.rotation.x = Math.PI; const t = mesh(new THREE.ConeGeometry(.011,.02,6), std(C.ink), 0, -.079, .001); t.rotation.x = Math.PI; g.add(c, t, mesh(new THREE.CylinderGeometry(.028,.028,.03,6), std(C.coral), 0, .096)); g.rotation.z = -.7; return g; },
-  shelf() { const g = planet(.062); g.rotation.z = .3; return g; }
-};
-function planet(r) { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(r, 28, 20), std('#ff9a5c'))); const b = mesh(new THREE.SphereGeometry(r*1.006, 28, 6, 0, 6.2832, 1.2, .35), std('#ffd9a0')); g.add(b); const ring = mesh(new THREE.TorusGeometry(r*1.6, r*.16, 10, 44), std('#ffe3b0')); ring.scale.z = .25; ring.rotation.x = 1.25; g.add(ring); return g; }
-const APPS = [
-  ['tasks', 'Tasks', C.teal, -.31, .44], ['notes', 'New note', C.sun, .31, .44], ['shelf', '3D shelf', '#1d4654', 0, 0],
-  ['timer', 'Timer', C.coral, -.31, -.44], ['draw', 'Air draw', C.blue, .31, -.44]
-];
-const icons = {};
-function iconHome(id) { const a = APPS.find(x => x[0] === id); return new V3(a[3], a[4]*.95, -2).normalize().multiplyScalar(2.05); }
-function buildIcons() {
-  for (const [id, label, col] of APPS) {
-    const g = new THREE.Group(), tile = mesh(tileG, std(col)); tile.position.z = -.03;
-    const gl = glyph[id](); gl.position.z = .04;
-    const tag = makePanel(.28, .07, c => { c.fillStyle = C.ink; c.fillRect(0, 0, 280, 70); text(c, label, 140, 37, 42, C.paper, 500, 'center'); }, .034); tag.position.set(0, -.19, .02);
-    const hit = mesh(box(.31, .42, .1), new THREE.MeshBasicMaterial({visible: false}), 0, -.03, 0);
-    g.add(tile, gl, tag, hit);
-    const s = state.icons[id];
-    icons[id] = addItem(g, {kind: 'icon', id, pos: s ? new V3(...s.p) : iconHome(id), s: s?.s ?? 1, glyph: gl, tap: () => openApp(id), moved: it => { state.icons[id] = {p: it.pos.toArray(), s: it.s}; save(); }});
-  }
-}
-
-/* ---------- panels in slots around the user ---------- */
-const open = {};                         // id -> item
-const slotYaw = n => n * .78;
-function openApp(id) {
-  if (id === 'notes') return editText('New note', '', t => { addNote(t); });
-  if (open[id]) { face(open[id].yaw); pop(open[id]); return; }
-  const used = Object.values(open).map(p => p.slot); const slot = [1, -1, 2, -2].find(n => !used.includes(n)) ?? 3;
-  const yaw = slotYaw(slot), it = PANELS[id](); it.slot = slot; it.yaw = yaw; it.kind = 'panel'; it.id = id;
-  it.obj.position.copy(sph(yaw, it.pitch || 0, 2, it.pos)); open[id] = it; face(yaw); beep(520);
-  if (id === 'draw') toast('Pinch and move to draw');
-}
-function closePanel(id) { const it = open[id]; if (!it) return; delete open[id]; if (id === 'tasks') { cards.forEach(c => items.delete(c)); cards = []; } removeItem(it); face(0); beep(300); }
-const pop = it => { it.bump = 1; };
-const panelItem = (p, o = {}) => addItem(p, {panel: p, ...o});
-const closeBtn = (b, id, w, y = 34) => b('close', w-112, y, 78, 78, '✕', () => closePanel(id), {size: 40});
-
-/* Tasks board */
-const LANES = ['To do', 'Doing', 'Done'], LANE_COL = ['#ffe2a6', '#ffc9bc', C.mint], BW = 1, BH = 1.72;
-const laneTop = i => 150 + i*515, PER = 3;
-let cards = [];
-const PANELS = {
-  tasks() {
-    const p = makePanel(BW, BH, (g, b) => {
-      g.fillStyle = C.paper; g.fillRect(0, 0, 1000, 1720); text(g, 'Tasks', 46, 78, 68, C.ink, 700);
-      b('add', 600, 34, 262, 78, 'Add task', () => editText('New task', '', t => { state.tasks.push({t, l: 0}); syncCards(); }), {bg: C.teal, fg: C.paper, size: 42});
-      closeBtn(b, 'tasks', 1000);
-      LANES.forEach((n, i) => { const y = laneTop(i), c = state.tasks.filter(t => t.l === i).length; rr(g, 30, y, 940, 495, 36, LANE_COL[i]); text(g, n, 62, y+42, 42, C.ink, 700); text(g, c > PER ? `${c} in total, showing ${PER}` : String(c), 936, y+42, 36, C.ink, 400, 'right'); if (!c) text(g, 'Drop a task here', 500, y+270, 42, '#14292fb3', 400, 'center'); });
-    });
-    const it = panelItem(p); open.tasks = it; syncCards(); return it;
-  },
-  timer() {
-    const p = makePanel(1, 1.3, (g, b) => {
-      g.fillStyle = C.paper; g.fillRect(0, 0, 1000, 1300); text(g, 'Timer', 46, 78, 68, C.ink, 700); closeBtn(b, 'timer', 1000);
-      const f = timer.total ? clamp(timer.left/timer.total, 0, 1) : 0;
-      g.lineWidth = 64; g.lineCap = 'round'; g.strokeStyle = '#ffd9cf'; g.beginPath(); g.arc(500, 560, 330, 0, 7); g.stroke();
-      if (f > 0) { g.strokeStyle = C.coral; g.beginPath(); g.arc(500, 560, 330, -Math.PI/2, -Math.PI/2+f*Math.PI*2); g.stroke(); }
-      const s = Math.ceil(timer.left); text(g, `${Math.floor(s/60)}:${String(s%60).padStart(2, '0')}`, 500, 550, 190, C.ink, 700, 'center');
-      const l = lines(g, timer.label || 'Drop a task here to time it', 480, 38, 2, 400); l.forEach((t, i) => text(g, t, 500, 672+i*44, 38, C.ink, 400, 'center'));
-      b('m', 46, 985, 210, 110, '−1 min', () => setTimer(timer.left-60), {}); b('p', 276, 985, 210, 110, '+1 min', () => setTimer(timer.left+60)); b('p5', 496, 985, 210, 110, '+5 min', () => setTimer(timer.left+300)); b('r', 726, 985, 228, 110, 'Reset', () => { timer.run = false; timer.label = ''; timer.total = 300; setTimer(300); });
-      b('go', 46, 1130, 908, 130, timer.run ? 'Pause' : 'Start', toggleTimer, {bg: C.coral, size: 60, r: 36});
-    });
-    return panelItem(p);
-  },
-  draw() {
-    const cols = [C.coral, C.sun, '#2fc4ad', '#4b93ff', C.paper, C.ink];
-    const p = makePanel(1, .36, (g, b) => {
-      g.fillStyle = '#dceef0'; g.fillRect(0, 0, 1000, 360);
-      cols.forEach((c, i) => { b('c'+i, 40+i*154, 30, 130, 130, '', () => { pen.color = c; p.redraw(); }, {bg: c, r: 65}); if (pen.color === c) { g.lineWidth = 12; g.strokeStyle = c === C.ink ? C.coral : C.ink; g.beginPath(); g.arc(105+i*154, 95, 60, 0, 7); g.stroke(); } });
-      b('u', 40, 200, 210, 120, 'Undo', () => { const s = strokes.children.at(-1); if (s) dropStroke(s); }); b('x', 270, 200, 210, 120, 'Clear', () => { while (strokes.children.length) dropStroke(strokes.children[0]); });
-      b('w', 500, 200, 210, 120, pen.r > .01 ? 'Thick' : 'Thin', () => { pen.r = pen.r > .01 ? .006 : .014; p.redraw(); }); b('close', 730, 200, 230, 120, 'Finish', () => closePanel('draw'), {bg: C.ink, fg: C.paper});
-    });
-    return panelItem(p, {pitch: -.3});
-  },
-  shelf() {
-    const kinds = [['planet','Planet'],['rocket','Rocket'],['crystal','Crystal'],['robot','Robot']];
-    const p = makePanel(1, .74, (g, b) => {
-      g.fillStyle = C.paper; g.fillRect(0, 0, 1000, 740); text(g, '3D shelf', 46, 78, 68, C.ink, 700); closeBtn(b, 'shelf', 1000);
-      text(g, 'Pick one, then grab it and zoom', 46, 165, 40, C.ink, 400);
-      kinds.forEach(([k, n], i) => b(k, 46+(i%2)*464, 225+(i>>1)*250, 444, 226, n, () => { const it = addModel({k, s: 1, r: 0, p: inFront(1.35, 0, (Math.random()-.5)*.2).toArray()}); pop(it); }, {bg: ['#ffc9a3','#ffc9bc',C.mint,'#cfe0fb'][i], size: 58, r: 36}));
-    });
-    return panelItem(p, {pitch: -.22});
-  }
-};
-function syncCards() {
-  save(); const b = open.tasks; if (!b) return;
-  const keep = new Set();
-  LANES.forEach((_, l) => state.tasks.filter(t => t.l === l).slice(-PER).forEach((t, i) => {
-    keep.add(t); let c = cards.find(c => c.task === t);
-    const y = BH/2 - (laneTop(l)+82+65+i*136)/1000;
-    if (!c) { c = addItem(makeCard(t), {kind: 'card', task: t, home: b.obj, zoom: false, face: false, pos: new V3(0, y, .03), tap: () => editText('Edit task', t.t, v => { t.t = v; c.obj.redraw(); save(); })}); cards.push(c); }
-    if (!c.held) c.pos.set(0, y, .03); c.obj.redraw();
-  }));
-  cards = cards.filter(c => { if (keep.has(c.task)) return true; removeItem(c); return false; });
-  b.panel.redraw();
-}
-function makeCard(t) {
-  return makePanel(.89, .124, g => {
-    g.fillStyle = '#fff'; g.fillRect(0, 0, 890, 124); const d = t.l === 2;
-    g.lineWidth = 7; g.strokeStyle = g.fillStyle = C.teal; g.beginPath(); g.arc(62, 62, 25, 0, 7); d ? g.fill() : g.stroke();
-    if (d) { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(50, 63); g.lineTo(59, 73); g.lineTo(76, 52); g.stroke(); }
-    const l = lines(g, t.t, 760, 42, 2); l.forEach((s, i) => text(g, s, 112, l.length > 1 ? 38+i*48 : 64, 42, C.ink));
-  }, .026);
-}
-function moveTask(t, l) { t.l = l; state.tasks = state.tasks.filter(x => x !== t).concat(t); syncCards(); if (l === 2) { burst(cards.find(c => c.task === t)?.obj); chord(); } }
-
-/* Notes */
-const NOTE_COL = ['#ffd45e', '#ff9c85', '#9fdccb', '#a9c8fa'];
-function addNote(t, saved) {
-  const n = saved || {t, c: state.notes.length % 4, s: 1, p: inFront(1.45, .05+Math.random()*.1, (Math.random()-.5)*.25).toArray()};
-  if (!state.notes.includes(n)) state.notes.push(n);
-  const p = makePanel(.4, .4, g => { g.fillStyle = NOTE_COL[n.c]; g.fillRect(0, 0, 400, 400); g.fillStyle = '#14292f1f'; g.fillRect(0, 0, 400, 46); lines(g, n.t, 344, 44, 6).forEach((s, i) => text(g, s, 28, 90+i*52, 44, C.ink)); }, .018);
-  const it = addItem(p, {kind: 'note', note: n, pos: new V3(...n.p), s: n.s, tap: () => editText('Edit note', n.t, v => { n.t = v; p.redraw(); save(); }), moved: i => { n.p = i.pos.toArray(); n.s = i.s; save(); }});
-  save(); return it;
+/* ---------- weather (Open-Meteo, no key) ---------- */
+const WMO = c => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['⛅', 'Partly cloudy'] : c === 3 ? ['☁️', 'Cloudy'] : c <= 48 ? ['🌫️', 'Fog'] :
+  c <= 57 ? ['🌦️', 'Drizzle'] : c <= 67 ? ['🌧️', 'Rain'] : c <= 77 ? ['❄️', 'Snow'] : c <= 82 ? ['🌦️', 'Showers'] : ['⛈️', 'Thunderstorm'];
+async function loadWeather(){
+  let lat = 51.5072, lon = -0.1276, name = 'London';
+  try {
+    const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, {timeout: 8000, maximumAge: 600000}));
+    lat = p.coords.latitude; lon = p.coords.longitude; name = '';
+  } catch {}
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto`);
+    const d = await r.json(), c = d.current, [ic, txt] = WMO(c.weather_code);
+    q(wx, '.wxT').textContent = Math.round(c.temperature_2m) + '°';
+    q(wx, '.wxI').textContent = ic;
+    q(wx, '.wxC').textContent = `${txt} · H ${Math.round(d.daily.temperature_2m_max[0])}° L ${Math.round(d.daily.temperature_2m_min[0])}°`;
+    const i0 = Math.max(0, d.hourly.time.findIndex(t => t >= c.time.slice(0, 13)));
+    q(wx, '.wxH').innerHTML = [1, 2, 3, 4, 5].map(k => {
+      const i = i0 + k, t = d.hourly.time[i]; if (!t) return '';
+      return `<div>${t.slice(11, 13)}h<i>${WMO(d.hourly.weather_code[i])[0]}</i>${Math.round(d.hourly.temperature_2m[i])}°</div>`;
+    }).join('');
+    if (!name){
+      try {
+        const g = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`)).json();
+        name = g.city || g.locality || g.principalSubdivision || 'Your location';
+      } catch { name = 'Your location'; }
+    }
+    q(wx, '.wxL').textContent = `${name} · Humidity ${c.relative_humidity_2m}% · Wind ${Math.round(c.wind_speed_10m)} km/h`;
+  } catch { q(wx, '.wxC').textContent = 'Weather unavailable right now'; }
 }
 
-/* 3D models */
-const MODELS = {
-  planet: () => planet(.15),
-  rocket() { const g = new THREE.Group(), w = std(C.paper), r = std(C.coral); g.add(mesh(new THREE.CylinderGeometry(.075,.085,.26,24), w), mesh(new THREE.ConeGeometry(.075,.13,24), r, 0, .195), mesh(new THREE.CylinderGeometry(.05,.07,.05,20), std(C.ink), 0, -.15), mesh(new THREE.ConeGeometry(.042,.12,16), new THREE.MeshBasicMaterial({color: C.sun}), 0, -.225)); g.children[3].rotation.x = Math.PI; const win = mesh(new THREE.TorusGeometry(.03,.009,10,24), r, 0, .045, .08), gl = mesh(new THREE.SphereGeometry(.029,16,12), std('#4b93ff', .15), 0, .045, .066); g.add(win, gl); for (let i = 0; i < 3; i++) { const h = new THREE.Group(), f = mesh(box(.085,.11,.014), r, .105, -.1); f.rotation.z = -.35; h.rotation.y = i*2.094+.52; h.add(f); g.add(h); } return g; },
-  crystal() { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({color: '#2fc4ad', roughness: .12, metalness: .15, flatShading: true}); [[0,0,0,.09,.4,0],[-.09,-.06,.02,.055,.24,.4],[.09,-.07,.01,.05,.2,-.45],[.02,-.08,.08,.045,.17,0]].forEach(([x,y,z,r,h,t]) => { const c = mesh(new THREE.OctahedronGeometry(1), m, x, y, z); c.scale.set(r, h/2, r); c.rotation.z = t; g.add(c); }); g.add(mesh(new THREE.CylinderGeometry(.13,.16,.045,7), std('#6b4a52', .9), 0, -.19)); return g; },
-  robot() { const g = new THREE.Group(), a = std('#4b93ff'), d = std(C.ink), y = std(C.sun); g.add(mesh(box(.2,.15,.15), a, 0, .1), mesh(box(.16,.09,.01), d, 0, .1, .078), mesh(new THREE.SphereGeometry(.017,14,10), y, -.04, .105, .084), mesh(new THREE.SphereGeometry(.017,14,10), y, .04, .105, .084), mesh(box(.16,.15,.11), std(C.paper), 0, -.07), mesh(new THREE.CylinderGeometry(.006,.006,.06,8), d, 0, .2), mesh(new THREE.SphereGeometry(.018,14,10), std(C.coral), 0, .235)); [-1, 1].forEach(s => g.add(mesh(new THREE.CapsuleGeometry(.02,.09,4,10), a, s*.108, -.06), mesh(box(.055,.06,.09), d, s*.043, -.175, .01))); return g; }
-};
-function addModel(m) {
-  if (!state.models.includes(m)) state.models.push(m);
-  const g = new THREE.Group(), inner = MODELS[m.k](); g.add(inner, mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({visible: false})));
-  save();
-  return addItem(g, {kind: 'model', model: m, inner, spin: true, pos: new V3(...m.p), s: m.s, rot: m.r || 0, tap: it => { it.spin = !it.spin; }, moved: i => { m.p = i.pos.toArray(); m.s = i.s; m.r = i.rot; save(); }});
+/* ---------- YouTube via the embed's postMessage API ---------- */
+let ytState = -1, ytTime = 0, muted = true;
+const yt = () => q(vid, '.yt');
+function ytCmd(func, args = []){ yt().contentWindow && yt().contentWindow.postMessage(JSON.stringify({event: 'command', func, args}), '*'); }
+let ytId = '';
+function loadYT(id){
+  ytId = id; const f = yt(); muted = true; ytState = -1; ytTime = 0;
+  const origin = location.origin && location.origin !== 'null' ? '&origin=' + encodeURIComponent(location.origin) : '';
+  f.onload = () => f.contentWindow.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), '*');
+  f.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&rel=0&mute=1${origin}`;
+  syncBtns();
 }
-
-/* Timer */
-const timer = {left: 300, total: 300, run: false, label: '', end: 0};
-function setTimer(s) { timer.left = clamp(s, 0, 5999); timer.total = Math.max(timer.left, 1); timer.end = performance.now()+timer.left*1000; open.timer?.panel.redraw(); }
-function toggleTimer() { if (!timer.run && timer.left <= 0) setTimer(300); timer.run = !timer.run; timer.end = performance.now()+timer.left*1000; beep(timer.run ? 660 : 440); open.timer?.panel.redraw(); }
-function tickTimer() {
-  if (!timer.run) return; const was = Math.ceil(timer.left); timer.left = Math.max(0, (timer.end-performance.now())/1000);
-  if (timer.left <= 0) { timer.run = false; toast(timer.label ? `Time’s up: ${timer.label}` : 'Time’s up'); [0, .25, .5, .9, 1.15, 1.4].forEach(d => beep(880, d, .2)); navigator.vibrate?.([200, 100, 200]); burst(open.timer?.obj); }
-  if (Math.ceil(timer.left) !== was || !timer.run) open.timer?.panel.redraw();
-}
-
-/* Air drawing */
-const strokes = new THREE.Group(); world.add(strokes);
-const pen = {color: C.coral, r: .014};
-function penMove(p) {
-  const w = world.worldToLocal(rayPoint(p.ndc, 1.5));
-  if (!p.stroke) { p.stroke = mesh(new THREE.BufferGeometry(), std(pen.color, .4)); p.stroke.r = pen.r; p.pts = []; strokes.add(p.stroke); }
-  const last = p.pts.at(-1); if (last && last.distanceTo(w) < .012) return;
-  p.pts.push(w); p.stroke.geometry.dispose();
-  if (p.pts.length < 2) { const g = new THREE.SphereGeometry(p.stroke.r, 10, 8); g.translate(w.x, w.y, w.z); p.stroke.geometry = g; return; }
-  p.stroke.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.pts), p.pts.length*2, p.stroke.r, 6);
-  if (p.pts.length > 160) { p.stroke = null; const c = p.pts.at(-1); p.stroke = mesh(new THREE.BufferGeometry(), std(pen.color, .4)); p.stroke.r = pen.r; strokes.add(p.stroke); p.pts = [c]; }
-}
-const dropStroke = s => { s.geometry.dispose(); s.material.dispose(); strokes.remove(s); };
-
-/* ---------- bin, cursor, hands: attached to the view ---------- */
-const bin = new THREE.Group(); bin.visible = false; camera.add(bin);
-{ const m = std(C.paper); const b = mesh(new THREE.CylinderGeometry(.05,.038,.095,18), m), lid = mesh(new THREE.CylinderGeometry(.058,.058,.013,18), m, 0, .06), k = mesh(box(.03,.014,.014), m, 0, .072); bin.add(b, lid, k); bin.lid = lid; bin.mat = m; }
-const BIN_NDC = new V2(0, -.74);
-
-const handRoot = new THREE.Group(); camera.add(handRoot);
-const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function makeHandView() {
-  const g = new THREE.Group(), jm = new THREE.MeshBasicMaterial({color: C.paper, depthTest: false, transparent: true, opacity: .95}), bm = new THREE.MeshBasicMaterial({color: '#2fc4ad', depthTest: false, transparent: true, opacity: .85});
-  const j = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), jm, 21), b = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), bm, BONES.length);
-  const cur = mesh(new THREE.RingGeometry(.6, 1, 32), new THREE.MeshBasicMaterial({color: C.sun, depthTest: false, transparent: true}));
-  j.frustumCulled = b.frustumCulled = cur.frustumCulled = false; b.renderOrder = 20; j.renderOrder = 21; cur.renderOrder = 22; g.add(b, j, cur); g.visible = false; handRoot.add(g);
-  return {g, j, b, cur};
-}
-const camPoint = (x, y, d, out = new V3()) => { const t = Math.tan(camera.fov*Math.PI/360); return out.set(x*t*viewAspect()*d, y*t*d, -d); };
-const rayPoint = (ndc, d) => camPoint(ndc.x, ndc.y, 1).normalize().multiplyScalar(d).applyQuaternion(camera.quaternion);
-
-/* ---------- pointer interaction: hands, fingers and mouse share this ---------- */
-const ray = new THREE.Raycaster(), pointers = new Map();
-let pair = null;
-function pick(ndc, skip) {
-  ray.set(new V3(), camPoint(ndc.x, ndc.y, 1).normalize().applyQuaternion(camera.quaternion));
-  for (const h of ray.intersectObject(world, true)) { const it = h.object.userData.item; if (!it || it === skip || it.gone) continue; const panel = h.object.userData.panel; return {it, btn: it.panel && panel === it.panel ? it.panel.at(h.uv) : null, dist: h.distance}; }
-  return null;
-}
-const held = it => [...pointers.values()].some(p => p.drag === it);
-function pDown(p) {
-  p.down = true; p.t0 = performance.now(); p.start = p.ndc.clone(); p.prev = p.ndc.clone(); p.size0 = p.size; p.drag = null; p.paired = false;
-  p.hit = (p.hand && p.hover && performance.now()-p.hoverT < 180) ? p.hover : pick(p.ndc);
-  const other = [...pointers.values()].find(o => o !== p && o.down && !o.paired);
-  if (other && !other.stroke) {
-    let it = other.drag || other.hit?.it || p.hit?.it || pick(p.ndc.clone().lerp(other.ndc, .5))?.it;
-    if (it?.kind === 'card') it = open.tasks;
-    if (it?.zoom) { const d = apart(other, p); pair = {a: other, b: p, it, d0: Math.max(d.len, .05), a0: d.ang, s0: it.s, r0: it.rot}; other.paired = p.paired = true; if (!other.drag) other.hit = null; p.hit = null; }
-  }
-}
-const apart = (a, b) => { const A = viewAspect(), x = (b.ndc.x-a.ndc.x)*A, y = b.ndc.y-a.ndc.y; return {len: Math.hypot(x, y), ang: Math.atan2(y, x)}; };
-function startDrag(p) {
-  const it = p.hit.it; if (!it.drag || held(it)) return; p.drag = it; it.held = true; p.size0 = p.size; p.s0 = it.s;
-  const wp = it.obj.getWorldPosition(new V3()); p.dist = Math.min(wp.length(), it.kind === 'card' ? 1.6 : it.kind === 'panel' ? 2 : 1.8); p.off = wp.applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(p.dist/Math.max(wp.length(), .01)).sub(camPoint(p.ndc.x, p.ndc.y, 1).normalize().multiplyScalar(p.dist));
-  if (it.kind === 'card') { p.boardS = open.tasks.s; world.attach(it.obj); it.s = p.boardS; it.face = true; it.home = world; }
-  if (it.kind !== 'icon') bin.visible = true;
-  document.body.classList.add('drag'); navigator.vibrate?.(12); beep(420, 0, .05);
-}
-function pMove(p, dt) {
-  if (!p.down) { const h = pick(p.ndc); if (h) { p.hover = h; p.hoverT = performance.now(); } else if (performance.now()-(p.hoverT||0) > 180) p.hover = null; return; }
-  if (pair && (pair.a === p || pair.b === p)) {
-    const d = apart(pair.a, pair.b); pair.it.s = clamp(pair.s0*d.len/pair.d0, .4, 3.2);
-    if (pair.it.kind === 'model') pair.it.rot = pair.r0 + wrap(d.ang-pair.a0)*1.5;
-    if (!p.drag) return;
-  }
-  const A = viewAspect(), moved = Math.hypot((p.ndc.x-p.start.x)*A, p.ndc.y-p.start.y), age = performance.now()-p.t0;
-  if (!p.drag && p.hit && !p.hit.btn && !p.paired && (moved > (p.hand ? .09 : .035) || age > 380)) startDrag(p);
-  if (p.drag) {
-    const it = p.drag, w = camPoint(p.ndc.x, p.ndc.y, 1).normalize().multiplyScalar(p.dist).add(p.off).applyQuaternion(camera.quaternion);
-    world.worldToLocal(w); it.pos.copy(w);
-    if (p.hand && it.zoom && !pair) { const r = p.size/p.size0, q = r > 1.1 ? r/1.1 : r < .9 ? r/.9 : 1; it.s = clamp(p.s0*Math.pow(q, 1.5), .4, 3.2); }
-    const on = overBin(p) && it.kind !== 'icon'; if (on !== bin.hot) { bin.hot = on; if (on) navigator.vibrate?.(15); }
-  } else if (!p.hit && !p.paired) {
-    if (open.draw) penMove(p);
-    else { const dx = (p.ndc.x-p.prev.x)*A, dy = p.ndc.y-p.prev.y, k = camera.fov*Math.PI/360;
-      if (sensor.on || p.hand) { swivel.yaw = world.rotation.y -= dx*k; swivel.y = world.position.y = clamp(world.position.y+dy*k*2, -2, 2); }
-      else { lookYaw += dx*k; lookPitch = clamp(lookPitch-dy*k, -1.3, 1.3); } }
-  }
-  p.prev.copy(p.ndc);
-}
-const overBin = p => Math.hypot((p.ndc.x-BIN_NDC.x)*viewAspect(), p.ndc.y-BIN_NDC.y) < .22;
-function pUp(p, cancel) {
-  if (!p.down) return; p.down = false; const age = performance.now()-p.t0;
-  if (pair && (pair.a === p || pair.b === p)) { const o = pair.a === p ? pair.b : pair.a; pair.it.moved?.(pair.it); if (o.drag) { o.s0 = o.drag.s; o.size0 = o.size; } pair = null; }
-  if (p.drag) drop(p);
-  else if (p.hit && !p.paired && !cancel && !p.hit.it.gone) { const {it, btn} = p.hit; if (btn) { beep(560, 0, .05); btn.act(); } else if (age < 900) it.tap?.(it); }
-  if (p.stroke) p.stroke = null;
-  p.drag = null; p.hit = null; p.hover = null;
-  if (![...pointers.values()].some(q => q.drag)) { bin.visible = bin.hot = false; document.body.classList.remove('drag'); }
-}
-function drop(p) {
-  const it = p.drag; it.held = false; p.drag = null;
-  const under = pick(p.ndc, it), binned = overBin(p) && it.kind !== 'icon';
-  if (it.kind === 'panel') { if (binned) return closePanel(it.id); it.yaw = Math.atan2(it.pos.x, -it.pos.z); return; }
-  if (it.kind === 'card') {
-    const b = open.tasks, t = it.task;
-    it.s = 1; it.face = false; it.home = b.obj; b.obj.attach(it.obj); it.pos.copy(it.obj.position);
-    if (binned) { const i = state.tasks.indexOf(t); state.tasks.splice(i, 1); syncCards(); return toast('Task deleted', () => { state.tasks.splice(i, 0, t); syncCards(); }); }
-    if (under?.it.id === 'timer' && under.it.kind === 'panel') { timer.label = t.t; under.it.panel.redraw(); toast('Timer set for this task'); return syncCards(); }
-    const local = b.obj.worldToLocal(rayPoint(p.ndc, p.dist)), x = local.x, y = (BH/2-local.y)*1000;
-    const l = Math.abs(x) < BW*.62 && y > 60 && y < 1790 ? clamp(Math.floor((y-140)/515), 0, 2) : -1;
-    beep(480, 0, .06); return l >= 0 && l !== t.l ? moveTask(t, l) : syncCards();
-  }
-  if (binned) {
-    if (it.kind === 'note') { const n = it.note; state.notes = state.notes.filter(x => x !== n); removeItem(it); save(); n.p = inFront(1.45).toArray(); return toast('Note deleted', () => addNote('', n)); }
-    if (it.kind === 'model') { const m = it.model; state.models = state.models.filter(x => x !== m); removeItem(it); save(); m.p = inFront(1.35).toArray(); return toast('Model removed', () => addModel(m)); }
-  }
-  if (it.kind === 'note' && open.tasks && (under?.it === open.tasks || under?.it.kind === 'card')) { const t = {t: it.note.t, l: 0}; state.notes = state.notes.filter(x => x !== it.note); removeItem(it); state.tasks.push(t); syncCards(); chord(); return toast('Note added to your tasks'); }
-  beep(480, 0, .06); it.moved?.(it);
-}
-
-/* touch and mouse */
-const cvs = $('gl');
-const toNdc = (e, v) => v.set(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2);
-cvs.addEventListener('pointerdown', e => {
-  if (!started) return; if (split) return setSplit(false);
-  try { cvs.setPointerCapture(e.pointerId); } catch {}
-  const p = {ndc: toNdc(e, new V2()), size: 1}; pointers.set(e.pointerId, p); pDown(p);
+addEventListener('message', e => {
+  if (!/youtube/.test(e.origin)) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  const i = d && d.info; if (!i || typeof i !== 'object') return;
+  if ('playerState' in i) ytState = i.playerState;
+  if ('currentTime' in i) ytTime = i.currentTime;
+  if ('muted' in i) muted = i.muted;
+  syncBtns();
 });
-cvs.addEventListener('pointermove', e => { const p = pointers.get(e.pointerId); if (p) { toNdc(e, p.ndc); pMove(p); } });
-for (const n of ['pointerup', 'pointercancel']) cvs.addEventListener(n, e => { const p = pointers.get(e.pointerId); if (p) { pUp(p, n === 'pointercancel'); pointers.delete(e.pointerId); } });
-cvs.addEventListener('wheel', e => { const h = pick(toNdc(e, new V2())); let it = h?.it; if (it?.kind === 'card') it = open.tasks; if (it?.zoom) { it.s = clamp(it.s*Math.exp(-e.deltaY*.0015), .4, 3.2); it.moved?.(it); } }, {passive: true});
+function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 ? 'Pause' : 'Play'; q(vid, '.muteB').textContent = muted ? 'Sound on' : 'Mute'; }
+function parseId(s){
+  s = (s || '').trim();
+  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
+  return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null);
+}
 
-/* ---------- hand tracking ---------- */
-let landmarker = null, lastVideoT = -1, lastDetect = 0, detectGap = 33;
-const hands = [0, 1].map(i => ({view: makeHandView(), p: {hand: true, ndc: new V2(), size: 1, id: 'h'+i}, live: false, hist: [], pinch: false, g: '', gT: 0, fired: false, lm: null}));
-async function loadHands() {
-  const {HandLandmarker, FilesetResolver} = await import(window.HS_MP || MP+'/vision_bundle.mjs');
-  const fs = await FilesetResolver.forVisionTasks((window.HS_WASM || MP)+'/wasm');
-  const mk = delegate => HandLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: window.HS_MODEL || MODEL, delegate}, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .55, minTrackingConfidence: .55});
-  try { landmarker = await mk('GPU'); } catch { landmarker = await mk('CPU'); }
-}
-const d3 = (a, b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
-/* world = metric landmarks, so finger shape reads the same at any angle */
-function readPose(lm, wl) {
-  const size = Math.max(d3(wl[0], wl[9]), d3(wl[5], wl[17])*1.2, .01), ext = (t, p) => d3(wl[t], wl[0]) > d3(wl[p], wl[0])*1.12;
-  const up = [ext(8, 6), ext(12, 10), ext(16, 14), ext(20, 18)], n = up.filter(Boolean).length;
-  const gap = d3(wl[4], wl[8])/size, indexOut = d3(wl[8], wl[5])/size;
-  const thumbOut = d3(wl[4], wl[9])/size > .62;
-  const thumbUp = wl[4].y < wl[5].y-size*.35 && wl[4].y < wl[3].y && wl[3].y < wl[2].y;
-  let g = 'hand';
-  if (n === 4 && thumbOut && gap > .5) g = 'palm';
-  else if (n === 0 && thumbUp && indexOut < .55) g = 'thumb';
-  else if (n === 0 && indexOut < .45) g = 'fist';
-  else if (up[0] && !up[1] && !up[2]) g = 'point';
-  return {g, gap, indexOut, n};
-}
-const LABEL = {palm: 'Open palm', thumb: 'Thumbs up', fist: 'Fist', point: 'Pointing', hand: 'Hand found', pinch: 'Pinch', grab: 'Holding', swipe: 'Swipe'};
-function onHands(res, now) {
-  const A = viewAspect(), [fx, fy] = coverFrac(), va = (video.videoWidth||4)/(video.videoHeight||3);
-  const seen = res.landmarks.map((lm, i) => ({lm: lm.map(q => ({x: ((mirrored ? 1-q.x : q.x)-.5)/fx*2, y: (.5-q.y)/fy*2})), wl: res.worldLandmarks[i], size: Math.max(Math.hypot((lm[0].x-lm[9].x)*va, lm[0].y-lm[9].y), Math.hypot((lm[5].x-lm[17].x)*va, lm[5].y-lm[17].y)*1.2)}));
-  const free = new Set(hands), got = [];
-  for (const s of seen) {
-    let best = null, bd = 9; for (const h of free) { const d = h.live ? Math.hypot((h.lm[0].x-s.lm[0].x)*A, h.lm[0].y-s.lm[0].y) : 2; if (d < bd) { bd = d; best = h; } }
-    if (best) { free.delete(best); got.push([best, s]); }
+/* ---------- space world ---------- */
+let world = 'room', showSkel = true;
+const stars = Array.from({length: 1400}, () => ({v: new THREE.Vector3().randomDirection().multiplyScalar(8000), s: Math.random() * 1.6 + .3, a: Math.random() * .7 + .3}));
+const nebulas = [[0.6, 0.2, -1, '94,224,255'], [-1, 0.4, 0.2, '190,110,255'], [0.2, -0.3, 1, '255,120,170'], [0.3, 1, 0.2, '80,140,255']]
+  .map(([x, y, z, c]) => ({v: new THREE.Vector3(x, y, z).normalize().multiplyScalar(8000), c}));
+function drawEnv(){
+  ex.fillStyle = '#03050b'; ex.fillRect(0, 0, W, H);
+  for (const n of nebulas){
+    const [x, y, z] = scrOf(n.v);
+    if (z > 1 || !isFinite(x) || !isFinite(y) || Math.abs(x) > W * 4 || Math.abs(y) > H * 4) continue;
+    const g = ex.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * .9);
+    g.addColorStop(0, `rgba(${n.c},.32)`); g.addColorStop(1, `rgba(${n.c},0)`);
+    ex.fillStyle = g; ex.fillRect(0, 0, W, H);
   }
-  for (const [h, s] of got) updateHand(h, s, now);
-  for (const h of free) if (h.live && now-h.t > 260) { h.live = false; h.view.g.visible = false; pUp(h.p, true); pointers.delete(h.p.id); h.pinch = false; h.hist = []; h.g = ''; }
-  const a = hands.find(h => h.live);
-  setHand(a ? (a.p.drag ? 'grab' : a.pinch ? 'pinch' : a.g) : '');
+  ex.fillStyle = '#fff';
+  for (const s of stars){
+    const [x, y, z] = scrOf(s.v);
+    if (z > 1 || x < -5 || x > W + 5 || y < -5 || y > H + 5) continue;
+    ex.globalAlpha = s.a; ex.fillRect(x, y, s.s, s.s);
+  }
+  ex.globalAlpha = 1;
 }
-function updateHand(h, s, now) {
-  const dt = clamp((now-(h.t||now))/1000, .005, .1), A = viewAspect(), p = h.p, pose = readPose(s.lm, s.wl);
-  if (!h.live) { h.live = true; h.lm = s.lm; p.size = s.size; pointers.set(p.id, p); h.f = null; }
-  h.t = now;
-  // pinch with separate on and off limits so it doesn't flicker
-  const was = h.pinch;
-  h.pinch = was ? pose.gap < .46 : pose.gap < .27 && pose.indexOut > .45;
-  // aim: index tip when open, midpoint when closing, so the target stays still as you pinch
-  const k = clamp((pose.gap-.25)/.6, 0, 1)*.5+.5, tx = THREE.MathUtils.lerp(s.lm[4].x, s.lm[8].x, k), ty = THREE.MathUtils.lerp(s.lm[4].y, s.lm[8].y, k);
-  if (!h.f) { h.f = true; p.ndc.set(tx, ty); }
-  const sp = Math.hypot((tx-p.ndc.x)*A, ty-p.ndc.y)/dt, kk = ease(7+sp*14, dt);
-  p.ndc.x += (tx-p.ndc.x)*kk; p.ndc.y += (ty-p.ndc.y)*kk; p.size += (s.size-p.size)*ease(9, dt);
-  h.lm = h.lm.map((q, i) => ({x: q.x+(s.lm[i].x-q.x)*Math.max(kk, .45), y: q.y+(s.lm[i].y-q.y)*Math.max(kk, .45)}));
-  if (h.pinch && !was) { p.ndc.set(tx, ty); pDown(p); }   // start exactly where the fingers met
-  if (!h.pinch && was) pUp(p); else pMove(p, dt);
-  drawHand(h); gestures(h, h.pinch ? 'pinch' : pose.g, pose, now);
+function setWorld(m){
+  world = m; cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' ? 'block' : 'none';
+  $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space');
 }
-function gestures(h, g, pose, now) {
-  const A = viewAspect(), c = {x: h.lm[9].x*A, y: h.lm[9].y, t: now, o: pose.n === 4 && !h.pinch}; h.hist.push(c); while (h.hist.length && now-h.hist[0].t > 320) h.hist.shift();
-  if (g !== h.g) { h.g = g; h.gT = now; h.fired = false; }
-  if (now < (h.cool || 0)) return;
-  const a = h.hist[0], dx = c.x-a.x, dy = c.y-a.y, span = Math.min(2*A, 2);
-  if (h.hist.length > 3 && h.hist.every(q => q.o) && Math.abs(dx) > span*.36 && Math.abs(dx) > Math.abs(dy)*1.8) { h.cool = now+900; h.gT = now+500; h.hist = []; return act('swipe', dx < 0 ? 1 : -1, h); }
-  if (h.fired) return;
-  const still = Math.hypot(dx, dy) < .16, age = now-h.gT, need = {palm: 650, fist: 600, thumb: 550}[g];
-  if (need && age > need && still) { h.fired = true; h.cool = now+700; act(g, 0, h); }
+
+/* ---------- 3D objects ---------- */
+const objects = [];
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness: .35, metalness: .2, ...o});
+const MAKERS = [
+  ['Planet', () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), std(0x3d7cff, {roughness: .6})));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(140, 205, 72), std(0xffc46b, {side: THREE.DoubleSide, transparent: true, opacity: .75}));
+    ring.rotation.x = -1.2; g.add(ring);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 16), std(0xdddddd));
+    moon.userData.orbit = 260; g.add(moon); g.userData.moon = moon; return g;
+  }],
+  ['Rocket', () => {
+    const g = new THREE.Group(), red = std(0xff3b4e);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 190, 32), std(0xf2f4f8, {metalness: .4})));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(42, 95, 32), red); nose.position.y = 142; g.add(nose);
+    const win = new THREE.Mesh(new THREE.SphereGeometry(17, 20, 14), std(0x5ee0ff, {metalness: .6, roughness: .1}));
+    win.position.set(0, 40, 36); g.add(win);
+    for (let i = 0; i < 3; i++){
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(6, 70, 55), red);
+      const a = i * Math.PI * 2 / 3; fin.position.set(Math.sin(a) * 52, -80, Math.cos(a) * 52); fin.rotation.y = a; g.add(fin);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(30, 80, 24), new THREE.MeshBasicMaterial({color: 0xffa531}));
+    flame.position.y = -135; flame.rotation.x = Math.PI; g.add(flame); g.userData.flame = flame; return g;
+  }],
+  ['Knot', () => new THREE.Group().add(new THREE.Mesh(new THREE.TorusKnotGeometry(85, 26, 180, 24), std(0xff4fd8, {metalness: .7, roughness: .2})))],
+  ['Crystal', () => new THREE.Group().add(new THREE.Mesh(new THREE.IcosahedronGeometry(115, 0), std(0x5ee0ff, {flatShading: true, metalness: .3, roughness: .1, transparent: true, opacity: .9})))],
+  ['Donut', () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(90, 45, 32, 64), std(0xc98a4b, {roughness: .8})));
+    const icing = new THREE.Mesh(new THREE.TorusGeometry(90, 47, 32, 64, Math.PI * 2), std(0xff7eb8, {roughness: .4}));
+    icing.scale.z = .55; icing.position.z = 14; g.add(icing); return g;
+  }]
+];
+let nextObj = 0;
+function addObject(kind){
+  const k = kind === undefined ? nextObj++ % MAKERS.length : kind, [name, make] = MAKERS[k];
+  const g = make(); g.userData.isRoot = true; g.userData.spin = true; g.userData.kind = k;
+  if (kind !== undefined){ glScene.add(g); objects.push(g); return g; }
+  const n = objects.length, dir = fwd().applyAxisAngle(UP, ((n % 3) - 1) * .12);
+  g.position.copy(dir.normalize()).multiplyScalar(850); g.scale.setScalar(.7); g.rotation.set(.3, 0, 0);
+  glScene.add(g); objects.push(g); toast(`${name} added. Pinch + hold to spin it`);
 }
-function front() { const v = viewAngles().yaw+world.rotation.y; let best = null, bd = .55; for (const p of Object.values(open)) { const d = Math.abs(wrap(p.yaw-v)); if (d < bd) { bd = d; best = p; } } return best; }
-function act(g, dir, h) {
-  const dlg = document.querySelector('dialog[open]');
-  if (dlg) { if (g === 'thumb') dlg === $('edit') ? $('eSave').click() : dlg.close(); if (g === 'fist') dlg.close(); return; }
-  navigator.vibrate?.(20);
-  if (g === 'palm') { face(0); toast('Menu'); beep(600); }
-  if (g === 'swipe') go(dir);
-  if (g === 'fist') { const p = front(); if (p) { closePanel(p.id); toast('Closed'); } }
-  if (g === 'thumb') {
-    const p = front(), hv = h?.p.hover?.it;
-    if (p?.id === 'timer') return toggleTimer();
-    const t = hv?.kind === 'card' ? hv.task : p?.id === 'tasks' ? state.tasks.find(t => t.l === 1) || state.tasks.find(t => t.l === 0) : null;
-    if (t && t.l !== 2) { const old = t.l; moveTask(t, 2); toast(`Done: ${t.t}`, () => moveTask(t, old)); } else if (!t) toast('Nice!');
+const ray = new THREE.Raycaster();
+function objAt(x, y){
+  if (!objects.length) return null;
+  ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), camera);
+  const h = ray.intersectObjects(objects, true)[0]; if (!h) return null;
+  let o = h.object; while (o && !o.userData.isRoot) o = o.parent; return o;
+}
+function animObjects(dt, t){
+  for (const o of objects){
+    if (o.userData.spin) o.rotation.y += dt * .5;
+    const m = o.userData.moon; if (m) m.position.set(Math.cos(t * .8) * 260, Math.sin(t * .8) * 40, Math.sin(t * .8) * 260);
+    const f = o.userData.flame; if (f) f.scale.y = .8 + Math.sin(t * 30) * .2;
   }
 }
-function go(dir) { const s = [0, ...Object.values(open).map(p => p.yaw)].sort((a, b) => a-b), i = s.reduce((b, y, j) => Math.abs(y-station) < Math.abs(s[b]-station) ? j : b, 0); if (s.length < 2) return toast('Open a panel first, then swipe'); face(s[(i+dir+s.length)%s.length]); beep(500, 0, .06); }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new V3(0, 1, 0), dir = new V3(), mid = new V3(), sc = new V3(), pts = Array.from({length: 21}, () => new V3());
-function drawHand(h) {
-  const {g, j, b, cur} = h.view, D = .6, r = h.p.size*.028*D; g.visible = true;
-  h.lm.forEach((q, i) => { camPoint(q.x, q.y, D, pts[i]); const k = i === 4 || i === 8 ? r*1.35 : r; M.makeScale(k, k, k).setPosition(pts[i]); j.setMatrixAt(i, M); });
-  BONES.forEach(([a, c], i) => { dir.subVectors(pts[c], pts[a]); const l = dir.length() || 1e-4; Q.setFromUnitVectors(UP, dir.divideScalar(l)); mid.addVectors(pts[a], pts[c]).multiplyScalar(.5); M.compose(mid, Q, sc.set(r*.55, l, r*.55)); b.setMatrixAt(i, M); });
-  j.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true;
-  camPoint(h.p.ndc.x, h.p.ndc.y, D, cur.position); cur.scale.setScalar(h.pinch ? .011 : h.p.hover ? .022 : .016); cur.material.color.set(h.pinch ? C.coral : C.sun);
+/* ---------- modes: ui / draw / game ---------- */
+let mode = 'ui';
+function setMode(m){
+  if (mode === 'game' && m !== 'game') endGame();
+  mode = m; $('#drawBar').hidden = m !== 'draw'; $('#gameBar').hidden = m !== 'game';
+  toggleMenu(false);
 }
-let handMsg = '';
-function setHand(g) { const m = !landmarker ? handMsg : g ? LABEL[g] : 'Show your hand'; if ($('hand').textContent !== m) $('hand').textContent = m; $('hand').classList.toggle('on', !!g && !!landmarker); }
-
-/* ---------- feedback ---------- */
-let ac = null;
-function beep(f = 500, at = 0, len = .08) { if (!ac) return; const t = ac.currentTime+at, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t+.01); g.gain.exponentialRampToValueAtTime(.0001, t+len+.06); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+len+.1); }
-const chord = () => [523, 659, 784].forEach((f, i) => beep(f, i*.07, .14));
-let toastT;
-function toast(m, undo) { const t = $('toast'), b = t.querySelector('button'); t.querySelector('span').textContent = m; b.hidden = !undo; b.onclick = () => { undo(); t.hidden = true; }; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 6000 : 2200); }
-const bits = [], bitG = box(.022, .022, .006), bitM = [C.coral, C.sun, C.teal, C.blue].map(c => new THREE.MeshBasicMaterial({color: c}));
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-function burst(o) { if (!o || calm) return; const at = o.getWorldPosition(new V3()).multiplyScalar(.93); for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(bitG, bitM[i%4]); m.position.copy(at); m.v = new V3((Math.random()-.5)*1.7, Math.random()*1.5+.3, (Math.random()-.5)*1.2); m.life = 1.3; scene.add(m); bits.push(m); } }
-let onSave = null;
-function editText(title, val, fn) { if (document.querySelector('dialog[open]')) return; $('eTitle').textContent = title; $('eText').value = val; onSave = fn; $('edit').showModal(); $('eText').focus(); }
-$('edit').addEventListener('close', () => { const v = $('eText').value.trim(); if ($('edit').returnValue === 'save' && v) onSave?.(v); onSave = null; $('edit').returnValue = ''; });
-$('eSave').value = 'save'; $('eCancel').onclick = () => $('edit').close('');
-$('eText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('eSave').click(); } });
-$('help').onclick = () => $('sheet').showModal(); $('sClose').onclick = () => $('sheet').close();
-
-/* ---------- modes ---------- */
-function setMode(m) { if (m === 'ar' && !stream) { toast('AR needs the camera. Reload and tap Start with camera'); return; } mode = m; env.visible = m === 'vr'; $('bAR').setAttribute('aria-pressed', m === 'ar'); $('bVR').setAttribute('aria-pressed', m === 'vr'); }
-async function setSplit(on) {
-  split = on; document.body.classList.toggle('split', on);
-  if (on) { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {} toast(innerWidth < innerHeight ? 'Turn your phone sideways. Tap the screen to exit' : 'Tap the screen to exit'); }
-  else { try { screen.orientation?.unlock?.(); if (document.fullscreenElement) await document.exitFullscreen(); } catch {} }
-  resize();
+/* air drawing: strokes live in 3D, hand size sets depth */
+const strokes = []; let stroke = null, penColor = '#5ee0ff';
+let penLine = false;
+function onPanel(o, x, y){
+  const d = rayDir(x, y), n = new THREE.Vector3(0, 0, 1).applyQuaternion(o.quaternion), den = n.dot(d);
+  if (Math.abs(den) < 1e-4) return null;
+  const hit = d.multiplyScalar(n.dot(o.position) / den), loc = o.worldToLocal(hit); loc.z = 3; return loc;
 }
-$('bAR').onclick = () => setMode('ar'); $('bVR').onclick = () => setMode('vr');
-let homeT = 0;
-$('bHome').onclick = () => { const n = performance.now(); if (n-homeT < 700) { for (const id in icons) { icons[id].pos.copy(iconHome(id)); icons[id].s = 1; } state.icons = {}; save(); toast('Icons reset'); } else if (Math.abs(wrap(viewAngles().yaw+world.rotation.y)) < .1) toast('Double tap Home to reset the icons'); homeT = n; face(0); };
-$('bSplit').onclick = () => setSplit(true);
-$('bFlip').onclick = async () => { if (!stream) return toast('The camera is off'); facing = facing === 'user' ? 'environment' : 'user'; try { await openCamera(); lastVideoT = -1; toast(facing === 'user' ? 'Front camera: prop the phone up and use both hands' : 'Back camera'); } catch { toast('Couldn’t switch camera'); } };
-
-async function start(withCam) {
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
-  let motion = Promise.resolve();
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) motion = DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
-  await motion;
-  if (withCam) {
-    $('go').disabled = true; $('go').textContent = 'Opening camera…';
-    try { await openCamera(); }
-    catch (e) {
-      $('go').disabled = false; $('go').textContent = 'Try camera again';
-      $('startNote').textContent = e.message === 'insecure' ? 'The camera only works when this page is opened from an https:// link, not as a file. Touch mode works now.' : e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow the camera for this site in your browser settings, then try again.' : e.name === 'NotFoundError' ? 'No camera was found on this device. Touch mode works now.' : 'The camera couldn’t start. Close other apps that use it, then try again.';
-      return;
+const strokeWorld = (s, v) => s.panel ? s.panel.localToWorld(v.clone()) : v;
+function penPoint(x, y, size){
+  const d = THREE.MathUtils.clamp(110000 / Math.max(size, 40), 450, 1700);
+  return rayDir(x, y).multiplyScalar(d);
+}
+/* pop game */
+const balloons = [], parts = [];
+let game = null;
+function startGame(){
+  setMode('game'); balloons.forEach(b => glScene.remove(b)); balloons.length = 0;
+  game = {t: 60, score: 0, spawn: 0, f: flatFwd()};
+  toast('Touch balloons with your fingertip!');
+}
+function spawnBalloon(){
+  const g = new THREE.Group(), col = new THREE.Color().setHSL(Math.random(), .85, .58);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(60, 28, 20), std(col, {roughness: .25, metalness: .1})); b.scale.y = 1.15; g.add(b);
+  const knot = new THREE.Mesh(new THREE.ConeGeometry(9, 14, 10), std(col)); knot.position.y = -72; knot.rotation.x = Math.PI; g.add(knot);
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -78, 0), new THREE.Vector3(8, -150, 0), new THREE.Vector3(-4, -220, 0)]), new THREE.LineBasicMaterial({color: 0xffffff})));
+  const dir = game.f.clone().applyAxisAngle(UP, (Math.random() - .5) * 2.2); dir.y += Math.random() * .3 - .3; dir.normalize();
+  g.position.copy(dir).multiplyScalar(900 + Math.random() * 500);
+  g.userData = {vy: 45 + Math.random() * 50, life: 0, col: '#' + col.getHexString(), ph: Math.random() * 6};
+  glScene.add(g); balloons.push(g);
+}
+function updGame(dt, tips){
+  if (!game) return;
+  game.t -= dt; game.spawn -= dt;
+  if (game.spawn <= 0){ spawnBalloon(); game.spawn = Math.max(.45, .95 - (60 - game.t) * .008); }
+  const fl = focal();
+  for (let i = balloons.length - 1; i >= 0; i--){
+    const b = balloons[i], u = b.userData; u.life += dt;
+    b.position.y += u.vy * dt; b.position.x += Math.sin(u.life * 2 + u.ph) * 12 * dt;
+    if (u.life > 10){ glScene.remove(b); balloons.splice(i, 1); continue; }
+    const [x, y, z] = scrOf(b.position); if (z > 1) continue;
+    const depth = -tv.copy(b.position).applyMatrix4(camera.matrixWorldInverse).z;
+    const r = 70 * fl / depth;
+    if (tips.some(p => Math.hypot(p[0] - x, p[1] - y) < r * 1.15)){
+      game.score++; glScene.remove(b); balloons.splice(i, 1);
+      for (let k = 0; k < 16; k++){ const a = Math.random() * 7, s = 120 + Math.random() * 260; parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .6, c: u.col}); }
     }
   }
-  started = true; $('start').hidden = true; $('top').hidden = false; $('bar').hidden = false;
-  setMode(withCam ? 'ar' : 'vr'); face(0, true);
-  try { await navigator.wakeLock?.request('screen'); } catch {}
-  if (!withCam) { $('hand').textContent = 'Touch mode'; return; }
-  handMsg = 'Loading hand tracking…'; setHand('');
-  try { await loadHands(); setHand(''); let seenHelp; try { seenHelp = localStorage.getItem('hs-help'); localStorage.setItem('hs-help', 1); } catch {} if (!seenHelp && !document.querySelector('dialog[open]')) $('sheet').showModal(); }
-  catch (e) { console.error(e); handMsg = 'Hand tracking didn’t load. Touch works'; setHand(''); }
+  $('#score').textContent = `${game.score} popped · ${Math.ceil(game.t)}s`;
+  if (game.t <= 0) setMode('ui');
 }
-$('go').onclick = () => start(true); $('nocam').onclick = () => start(false);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && stream) video.play().catch(() => {}); });
-
-/* ---------- frame ---------- */
-const clock = new THREE.Clock(), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4(), wp = new V3(), zero = new V3(), idq = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
-let hotPanel = null;
-function frame() {
-  const dt = Math.min(clock.getDelta(), .05), now = performance.now(), t = now/1000;
-  if (sensor.on) camera.quaternion.slerp(sensor.q, sensor.first ? 1 : ease(22, dt)); else camera.quaternion.setFromEuler(eul.set(lookPitch, lookYaw, 0));
-  camera.updateMatrixWorld();
-  if (sensor.first) { sensor.first = false; face(station, true); }
-  if (landmarker && stream && video.readyState >= 2 && video.currentTime !== lastVideoT && now-lastDetect > detectGap) {
-    lastVideoT = video.currentTime; lastDetect = now;
-    try { const r = landmarker.detectForVideo(video, now); onHands(r, now); } catch (e) { console.error(e); }
-    const cost = performance.now()-now; detectGap = clamp(detectGap*.8+cost*1.6*.2, 30, 110);   // slower phones track less often, not jerkily
-  }
-  world.rotation.y += (swivel.yaw-world.rotation.y)*ease(8, dt); world.position.y += (swivel.y-world.position.y)*ease(8, dt); world.updateMatrixWorld();
-  for (const p of pointers.values()) if (!p.hand && p.down) pMove(p, dt);      // holding still also starts a drag
-  const hov = new Set(); let hp = null, hb = null;
-  for (const p of pointers.values()) { const h = p.down ? p.hit : p.hover; if (h) { hov.add(h.it); if (h.btn) { hp = h.it.panel; hb = h.btn.id; } } if (p.drag) hov.add(p.drag); }
-  if (hotPanel && hotPanel !== hp) { hotPanel.hot = null; hotPanel.redraw(); } if (hp && hp.hot !== hb) { hp.hot = hb; hp.redraw(); } hotPanel = hp;
-  for (const it of items) {
-    const o = it.obj; it.bump = Math.max(0, (it.bump || 0)-dt*3);
-    o.position.lerp(it.pos, ease(it.held ? 26 : 12, dt));
-    const s = it.s*(it.kind !== 'panel' && hov.has(it) ? 1.07 : 1)*(1+.12*Math.sin(it.bump*Math.PI)); o.scale.setScalar(o.scale.x+(s-o.scale.x)*ease(14, dt));
-    if (it.face) { o.getWorldPosition(wp); tmpM.lookAt(zero, wp, UP); tmpQ.setFromRotationMatrix(tmpM); o.parent.getWorldQuaternion(Q); o.quaternion.slerp(Q.invert().multiply(tmpQ), ease(18, dt)); }
-    else o.quaternion.slerp(idq, ease(14, dt));
-    if (it.inner) { if (it.spin && !calm && !it.held) it.rot += dt*.5; it.inner.rotation.y = it.rot; }
-    if (it.glyph && !calm) { it.glyph.position.z = .045+(hov.has(it) ? .035 : 0)+Math.sin(t*1.6+it.pos.x*4)*.006; it.glyph.rotation.y = Math.sin(t*.9+it.pos.y*5)*.22; }
-  }
-  if (bin.visible) { camPoint(BIN_NDC.x, BIN_NDC.y, .8, bin.position); bin.scale.setScalar(bin.scale.x+((bin.hot ? .95 : .68)-bin.scale.x)*ease(14, dt)); bin.mat.color.set(bin.hot ? C.coral : C.paper); bin.lid.position.y = bin.hot ? .085 : .06; bin.lid.rotation.z = bin.hot ? .35 : 0; }
-  for (let i = bits.length; i--;) { const b = bits[i]; b.life -= dt; b.v.y -= dt*2.4; b.position.addScaledVector(b.v, dt); b.rotation.x += dt*7; b.rotation.y += dt*5; b.scale.setScalar(Math.max(.01, Math.min(1, b.life*2))); if (b.life <= 0) { scene.remove(b); bits.splice(i, 1); } }
-  tickTimer(); draw();
+function endGame(){
+  if (!game) return;
+  let best = 0; try { best = Math.max(+localStorage.getItem('skv-best') || 0, game.score); localStorage.setItem('skv-best', best); } catch { best = game.score; }
+  toast(`Game over! ${game.score} popped · Best ${best}`);
+  balloons.forEach(b => glScene.remove(b)); balloons.length = 0; game = null;
 }
-function draw() {
-  const ar = mode === 'ar' && stream, w = innerWidth, h = innerHeight; renderer.setScissorTest(false); renderer.clear();
-  const one = (cam, x, vw) => { renderer.setViewport(x, 0, vw, h); renderer.setScissor(x, 0, vw, h); renderer.setScissorTest(split); if (ar) { renderer.render(bgScene, bgCam); renderer.clearDepth(); } renderer.render(scene, cam); };
-  if (!split) return one(camera, 0, w);
-  stereo.update(camera); one(stereo.cameraL, 0, w/2); one(stereo.cameraR, w/2, w/2);
+function drawFx(dt){
+  fx.clearRect(0, 0, W, H);
+  fx.lineCap = fx.lineJoin = 'round';
+  for (const s of strokes){
+    if (s.pts.length < 2) continue;
+    if (s.panel && s.panel.element.hidden) continue;
+    const w = (s.panel ? 6 : 9) * 1000 / strokeWorld(s, s.pts[0]).length();
+    for (const [lw, alpha, col] of [[w * 2.6, .25, s.c], [w, 1, s.c], [w * .35, .9, '#fff']]){
+      fx.globalAlpha = alpha; fx.strokeStyle = col; fx.lineWidth = lw; fx.beginPath();
+      let pen = false;
+      for (const v of s.pts){
+        const [x, y, z] = scrOf(strokeWorld(s, v));
+        if (z > 1){ pen = false; continue; }
+        pen ? fx.lineTo(x, y) : fx.moveTo(x, y); pen = true;
+      }
+      fx.stroke();
+    }
+  }
+  fx.globalAlpha = 1;
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i]; p.l -= dt; if (p.l <= 0){ parts.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
+    fx.globalAlpha = p.l / .6; fx.fillStyle = p.c; fx.beginPath(); fx.arc(p.x, p.y, 6, 0, 7); fx.fill();
+  }
+  fx.globalAlpha = 1;
 }
 
-/* ---------- go ---------- */
-await Promise.race([Promise.all(['400', '500', '700'].map(w => document.fonts.load(w+' 40px Rubik'))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
-resize(); buildIcons(); state.notes.forEach(n => addNote('', n)); state.models.forEach(addModel);
-renderer.setAnimationLoop(frame);
-window.handspace = {onHands, icons, open, world, camera, pick, act, hands, timer, strokes, pointers, readPose, get cards() { return cards; }, get state() { return state; }, frame, renderer};
+/* ---------- actions (finger tap, point-and-hold, or pinch) ---------- */
+const menu = $('#menu');
+/* palm launcher: open palm -> app ring around your hand */
+const APPS = [
+  ['Tasks', '✅', '#0e8a7d', 'tasks'], ['New note', '📝', '#e0a100', 'noteNew'], ['Timer', '⏱', '#ff5c3e', 'timer'],
+  ['YouTube', '▶', '#ff2d2d', 'ytHere'], ['Browser', '🌐', '#3d7cff', 'webHere'], ['Spotify', '♫', '#1db954', 'spotify'],
+  ['Maps', '📍', '#34a853', 'maps'], ['Keyboard', '⌨', '#6c7385', 'kb'], ['Draw', '✎', '#ff4f9a', 'draw'],
+  ['Pop game', '🎈', '#ffb020', 'game'], ['3D', '🧊', '#14b8d6', 'obj'], ['Space', '✦', '#6b4cff', 'worldT'],
+  ['Weather', '☀', '#f5a623', 'wxHere'], ['Instagram', '◎', '#d62976', 'ext', 'https://instagram.com'],
+  ['X', '𝕏', '#222', 'ext', 'https://x.com'], ['Stocks', '📈', '#0f9d58', 'stHere'], ['Netflix', 'N', '#e50914', 'ext', 'https://www.netflix.com'], ['Snapshot', '📸', '#ff7a1a', 'snap'], ['PS5', '🎮', '#2f5bd3', 'psHere'], ['Settings', '⚙', '#555b6e', 'menu']
+];
+const ringEl = $('#ring');
+ringEl.innerHTML = APPS.map(([n, ic, c, a, u], i) => {
+  const ang = -Math.PI / 2 + i * Math.PI * 2 / APPS.length, R = i % 2 ? 158 : 106;
+  return `<button class="app" data-act="${a}" ${u ? `data-u="${u}"` : ''} style="left:${(Math.cos(ang) * R).toFixed(1)}px;top:${(Math.sin(ang) * R).toFixed(1)}px;background:${c};animation-delay:${i * 18}ms">${ic}<span>${n}</span></button>`;
+}).join('') + `<button class="app rclose" data-act="ringClose" style="left:0;top:0;background:rgba(0,0,0,.55)">✕<span>Close</span></button>`;
+let ringOn = false, ringKeep = 0, ringX = 0, ringY = 0;
+function showRing(x, y){ ringOn = true; ringKeep = 3.5; ringEl.hidden = false; ringX = x; ringY = y; ringAt(x, y, 1); ringEl.innerHTML = ringEl.innerHTML; }
+function hideRing(){ ringOn = false; ringEl.hidden = true; }
+function ringAt(x, y, k = .35){
+  const R = Math.min(190, W / 2); x = Math.min(Math.max(x, R), W - R); y = Math.min(Math.max(y, R + 40), H - R - 20);
+  ringX += (x - ringX) * k; ringY += (y - ringY) * k; ringEl.style.transform = `translate(${ringX}px,${ringY}px)`;
+}
+function toggleMenu(v){ menu.hidden = v === undefined ? !menu.hidden : !v; }
+let toastT;
+function toast(t, undo){ const el = $('#toast'); el.firstElementChild.textContent = t; el.classList.toggle('off', !undo); $('#undoB').onclick = () => { undo && undo(); el.classList.add('off'); el.style.opacity = 0; }; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; el.classList.add('off'); }, undo ? 6000 : 2600); }
+const typed = () => { const i = $('#tkIn'), v = i.value.trim(); if (!v) { toast('Type something first'); i.focus(); return ''; } i.value = ''; i.blur(); return v; };
+const acts = {
+  tasks: () => front(tasksP), tkClose: () => { tasksP.element.hidden = true; }, timer: () => front(timerP), tmClose: () => { timerP.element.hidden = true; },
+  tkTap: e => { if (e._t) moveTask(e._t, (e._t.l + 1) % 3); },
+  tkAdd: () => { const v = typed(); if (v) addTask(v); }, ntAdd: () => { const v = typed(); if (v) addNote(v); },
+  noteNew: () => { if (byFinger()){ toggleMenu(true); $('#tkIn').focus(); } else { front(kb, -.12); toast('Type it, then choose Add as note'); } },
+  kTask: () => { if (!kText.trim()) return toast('Type something first'); addTask(kText.trim()); kText = ''; kShow(); kb.element.hidden = true; },
+  kNote: () => { if (!kText.trim()) return toast('Type something first'); addNote(kText.trim()); kText = ''; kShow(); kb.element.hidden = true; },
+  tmAdd: e => tmSet(tm.left + +e.dataset.n), tmGo: () => tmGo(), flipCam: () => flipCam(),
+  menu: () => toggleMenu(), close: () => toggleMenu(false),
+  play: () => ytCmd(ytState === 1 ? 'pauseVideo' : 'playVideo'),
+  back: () => ytCmd('seekTo', [Math.max(0, ytTime - 10), true]),
+  fwd: () => ytCmd('seekTo', [ytTime + 10, true]),
+  mute: () => { ytCmd(muted ? 'unMute' : 'mute'); muted = !muted; syncBtns(); if (!muted) toast('Silent? Tap the Unmute button on the video itself once with your finger'); },
+  closer: () => resizeP(vid, 0.82), farther: () => resizeP(vid, 1.22),
+  room: () => setWorld('room'), space: () => setWorld('space'),
+  wGo: e => { openWeb(e.dataset.u); },
+  wOpenUrl: () => { const v = $('#wurl').value.trim(); if (!v) return toast('Type a website or a search'); openWeb(v); toggleMenu(false); },
+  wBack: () => { if (webHist.length > 1){ webHist.pop(); openWeb(webHist[webHist.length - 1], false); } else toast('Nothing to go back to'); },
+  wReload: () => { const f = q(web, '.wf'); if (f.src) f.src = f.src; },
+  wClose: () => { web.element.hidden = true; },
+  ytHere: () => front(vid), webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
+  spotify: () => { spInit(); front(sp); toast('First time: press 👆 Touch, then tap Spotify\'s play button with your finger'); },
+  spToggle: () => spCtl ? spCtl.togglePlay() : toast('Spotify is still loading'),
+  spBack: () => spCtl && spCtl.seek(Math.max(0, spPos - 15)), spFwd: () => spCtl && spCtl.seek(spPos + 15),
+  spList: e => { const u = 'spotify:playlist:' + e.dataset.id; spCtl ? spCtl.loadUri(u) : (spQueued = u); },
+  spClose: () => { sp.element.hidden = true; if (spCtl && !spPaused) spCtl.pause(); },
+  maps: () => { openWeb('https://maps.google.com/maps?q=London&output=embed'); front(web); },
+  kb: () => front(kb, -.12), wxHere: () => { front(wx); $('#bWx').textContent = 'Hide weather'; },
+  worldT: () => setWorld(world === 'room' ? 'space' : 'room'),
+  ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves Hand-Space)'); },
+  key: e => { kText += e.dataset.k; kShow(); }, bksp: () => { kText = kText.slice(0, -1); kShow(); },
+  kClear: () => { kText = ''; kShow(); }, kClose: () => { kb.element.hidden = true; },
+  kGo: () => { if (!kText.trim()) return toast('Type something first'); openWeb(kText.trim()); front(web); },
+  kYT: () => { const id = parseId(kText); if (!id) return toast('Type or paste a YouTube link first'); loadYT(id); front(vid); toast('Tap the video once for sound'); },
+  ringClose: () => hideRing(),
+  psHere: () => { front(ps); if (!castV.srcObject) toast('Open the cast page on your Mac, then Menu → PS5 cast'); },
+  psCode: () => { toggleMenu(true); $('#castCode').focus(); },
+  castGo: () => { castConnect($('#castCode').value.trim()); },
+  psUnmute: () => { if (!psSound()) toast('Connect to your Mac first'); },
+  gameMode: e => { handsPaused = !handsPaused; if (handsPaused) res = null; e.textContent = handsPaused ? '⚡ Game mode: ON' : '⚡ Game mode'; toast(handsPaused ? 'Hand tracking paused for less lag. Use finger taps' : 'Hand tracking back on'); },
+  psClose: () => { ps.element.hidden = true; },
+  snap: () => snapshot(), shotClose: () => { $('#shot').hidden = true; },
+  sound: () => { if (!ps.element.hidden && psSound()) return toast('PS5 sound on'); ytCmd('unMute'); ytCmd('setVolume', [100]); muted = false; syncBtns(); flatOn(vid); toast('Tap the speaker / unmute icon on the video, then Done'); },
+  flat: e => { const o = NAMED[e.dataset.p]; if (o) flatOn(o); },
+  flatOff: () => flatOff(),
+  beep: () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = 660; g.gain.value = .25; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .4);
+      toast('Heard a beep? Then the phone is fine. If not: volume up, Silent mode off'); } catch { toast('Tap Sound test with your finger'); } },
+  resetLayout: () => { try { localStorage.removeItem(LKEY); } catch {} layout(); defaultIcons(); toast('Layout reset'); },
+  stHere: () => { if (!q(stocks, '.stf').src) stockOverview(); front(stocks); },
+  stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => { stocks.element.hidden = true; },
+  kStock: () => { let t = kText.trim().toUpperCase().replace(/\s+/g, ''); if (!t) return toast('Type a stock symbol, like AAPL or BTCUSD'); stockChart(t, t); front(stocks); },
+  swapLR: () => { swapLR = !swapLR; toast('Swapped. Your hands are now labelled the other way'); },
+  recenter: () => { const h0 = homeYaw; homeYaw = yawOf(flatFwd()); for (const o of [...icons, ...notes]) place(o, o.position.clone().applyAxisAngle(UP, homeYaw - h0), o.userData.dist); layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
+  skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
+  wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
+  load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); toggleMenu(false); toast('Loaded. Pinch Play, then tap Unmute on the video once for sound'); },
+  draw: () => { setMode('draw'); toast('Pinch and move to draw. Hand closer = nearer'); },
+  game: () => startGame(),
+  obj: () => { addObject(); toggleMenu(false); },
+  clearObj: () => { objects.forEach(o => glScene.remove(o)); objects.length = 0; },
+  col: e => { penColor = e.dataset.c; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b === e)); },
+  pBig: e => resizeP(e.closest('.panel')._obj, 0.85), pSmall: e => resizeP(e.closest('.panel')._obj, 1.18),
+  keepDraw: e => { keepDraw = !keepDraw; try { localStorage.setItem('skv-keepdraw', keepDraw ? '1' : ''); } catch {} e.textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off'); },
+  penMode: e => { penLine = !penLine; e.textContent = penLine ? '／ Line' : '✎ Free'; toast(penLine ? 'Line: pinch at start, move, let go at end' : 'Free drawing'); },
+  undo: () => strokes.pop(), clearDraw: () => { strokes.length = 0; toast('Drawings cleared'); },
+  exitMode: () => setMode('ui')
+};
+function run(b){
+  b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180);
+  const inRing = !!b.closest('#ring');
+  const f = acts[b.dataset.act]; f && f(b);
+  if (inRing) hideRing();
+}
+document.addEventListener('click', e => { if (performance.now() - swallow < 350) return; const b = e.target.closest('[data-act]'); if (b) run(b); });
+
+/* ---------- grabbing screens and objects ---------- */
+function inQuad(x, y, qd){
+  let s = 0;
+  for (let i = 0; i < 4; i++){
+    const a = qd[i], b = qd[(i + 1) % 4], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c){ if (!s) s = Math.sign(c); else if (Math.sign(c) !== s) return false; }
+  }
+  return true;
+}
+function panelAt(x, y, skip){
+  let best = null;
+  for (const o of panels){
+    const el = o.element; if (el.hidden || o === skip) continue;
+    const m = o.userData.icon ? 8 : 30, w = el.offsetWidth / 2 + m, h = el.offsetHeight / 2 + m; if (!w || !h) continue;
+    const qd = [[-w, h], [w, h], [w, -h], [-w, -h]].map(([a, b]) => scrOf(o.localToWorld(new THREE.Vector3(a, b, 0))));
+    if (qd.some(p => p[2] > 1 || !isFinite(p[0]))) continue;
+    if (inQuad(x, y, qd)){ const c = scrOf(o.position), d = Math.hypot(c[0] - x, c[1] - y); if (!best || d < best.d) best = {o, d}; }
+  }
+  return best && best.o;
+}
+let drag = null;  // {kind:'panel'|'obj'|'card', o, ...}
+const ghost = document.createElement('div'); ghost.id = 'ghost'; ghost.className = 'tk'; ghost.hidden = true; ghost.style.display = 'none'; $('#hud').append(ghost);
+const overBin = (x, y) => Math.abs(x - W / 2) < 80 && y > H - 150;
+/* what was pressed: an icon, a task card or a ring app can be tapped or dragged */
+const loose = el => el && el.closest('.ico [data-act], .tk[data-act], #ring .app:not(.rclose)');
+function startLoose(el, x, y){
+  if (el.matches('.tk')){ drag = {kind: 'card', t: el._t, el, span0: 0}; el.classList.add('lift'); ghost.textContent = el.textContent; ghost.style.display = 'flex'; ghost.hidden = false; }
+  else if (el.closest('#ring')){ const o = addIcon(el.dataset.act, el.dataset.u, null); hideRing(); if (!o) return; place(o, rayDir(x, y), 1300); o.userData.dist = 1300; startDrag('panel', o, x, y); drag.ox = drag.oy = 0; return; }
+  else { startDrag('panel', el.closest('.panel')._obj, x, y); drag.tap = el; drag.at = [x, y, performance.now()]; return; }
+  drag.tap = el; drag.at = [x, y, performance.now()]; document.body.classList.add('drag'); dragTo(x, y);
+}
+function startDrag(kind, o, x, y){
+  const c = scrOf(o.position); drag = {kind, o, ox: c[0] - x, oy: c[1] - y, span0: 0, x, y, from: o.position.clone(), fromD: o.userData.dist};
+  hideRing(); if (kind === 'panel') o.element.classList.add('held'); else { drag.len = o.position.length(); o.userData.spin = false; }
+  document.body.classList.add('drag'); navigator.vibrate && navigator.vibrate(12); ping([420]);
+}
+function dragTo(x, y){
+  drag.x = x; drag.y = y;
+  if (drag.kind === 'card'){
+    ghost.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(-2deg)`;
+    const L = laneAt(x, y); tasksP.element.querySelectorAll('.lane').forEach(l => l.classList.toggle('over', l === L));
+  } else if (drag.kind === 'panel') place(drag.o, rayDir(x + drag.ox, y + drag.oy), drag.o.userData.dist);
+  else drag.o.position.copy(rayDir(x + drag.ox, y + drag.oy)).multiplyScalar(drag.len);
+  $('#bin').classList.toggle('hot', overBin(x, y));
+}
+const laneAt = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest('.lane'); };
+/* one hand: hand size against size at grab. Closer to the camera = bigger */
+const sizeVal = () => drag.kind === 'panel' ? drag.o.userData.dist : drag.o.scale.x;
+function setZoom(v){ if (drag.kind === 'panel') drag.o.userData.dist = THREE.MathUtils.clamp(v, 420, 3000); else drag.o.scale.setScalar(THREE.MathUtils.clamp(v, .2, 4)); }
+function handZoom(size){
+  if (drag.kind === 'card') return;
+  if (!drag.sz){ drag.sz = drag.sz0 = size; drag.b0 = sizeVal(); return; }
+  drag.sz += (size - drag.sz) * .3; let k = drag.sz / drag.sz0; k = k > 1.12 ? k / 1.12 : k < .88 ? k / .88 : 1;   // small wobble ignored
+  k = Math.pow(k, 1.4); setZoom(drag.kind === 'panel' ? drag.b0 / k : drag.b0 * k);
+}
+function twoHandScale(span, ang = 0){
+  if (drag.kind === 'card') return;
+  if (!drag.span0){ drag.span0 = span; drag.d0 = sizeVal(); drag.a0 = ang; drag.r0 = drag.o.rotation.y; }
+  const k = span / drag.span0; setZoom(drag.kind === 'panel' ? drag.d0 / k : drag.d0 * k); drag.sz = 0;
+  if (drag.kind === 'obj') drag.o.rotation.y = drag.r0 - Math.atan2(Math.sin(ang - drag.a0), Math.cos(ang - drag.a0)) * 1.5;
+}
+function endDrag(cancel){
+  if (!drag) return;
+  const d = drag, {x, y, o} = d; drag = null;
+  document.body.classList.remove('drag'); $('#bin').classList.remove('hot'); const bin = !cancel && overBin(x, y);
+  // picked up but never moved or zoomed: that was a slow tap
+  const tap = !cancel && d.tap && performance.now() - d.at[2] < 700 && Math.hypot(x - d.at[0], y - d.at[1]) < 16 && (!o || Math.abs(o.userData.dist / d.fromD - 1) < .05) ? d.tap : null;
+  if (d.kind === 'card'){
+    ghost.style.display = 'none'; d.el.classList.remove('lift'); const L = laneAt(x, y); tasksP.element.querySelectorAll('.lane').forEach(l => l.classList.remove('over'));
+    if (cancel) return;
+    if (tap) return run(tap);
+    if (bin){ const i = TD.indexOf(d.t); TD.splice(i, 1); drawTasks(); return toast('Task deleted', () => { TD.splice(i, 0, d.t); drawTasks(); }); }
+    if (L){ if (+L.dataset.l !== d.t.l) moveTask(d.t, +L.dataset.l); return; }
+    if (panelAt(x, y) === timerP){ tm.label = d.t.t; tmDraw(); toast('Timer set for this task'); }
+    return;
+  }
+  if (d.kind === 'obj'){
+    setTimeout(() => o.userData.spin = true, 1200);
+    if (bin){ glScene.remove(o); objects.splice(objects.indexOf(o), 1); toast('Object removed', () => { o.position.copy(d.from); glScene.add(o); objects.push(o); }); }
+    return;
+  }
+  o.element.classList.remove('held'); const u = o.userData;
+  if (tap) return run(tap);
+  if (bin){
+    const back = {p: rel(d.from), d: d.fromD, c: u.c};
+    if (u.icon){ dropPanel(o); return toast('Icon removed', () => addIcon(u.icon.a, u.icon.u, back)); }
+    if (u.note !== undefined){ dropPanel(o); return toast('Note deleted', () => addNote(u.note, back)); }
+    o.element.hidden = true; u.dist = d.fromD; place(o, d.from.clone(), d.fromD); return toast('Closed', () => { o.element.hidden = false; });
+  }
+  if (!cancel && u.note !== undefined && panelAt(x, y, o) === tasksP){ dropPanel(o); TD.push({t: u.note, l: 0}); drawTasks(); toast('Note added to your tasks'); ping([523, 784]); }
+}
+/* finger fallback: one finger drags, a second finger zooms */
+let touchDrag = null, press = null, swallow = 0; const fingers = new Map();
+document.addEventListener('dblclick', e => { if (e.target.closest('[data-act],input,iframe')) return; const p = e.target.closest('.panel'); if (p) focusToggle(p._obj); });
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touchDrag !== null || press) return;
+  const l = loose(e.target); if (l){ press = {el: l, x: e.clientX, y: e.clientY, id: e.pointerId}; return; }
+  if (e.target.closest('[data-act],input,iframe,a,#menu,.tbar,#toast')) return;
+  if (drag) return;
+  const p = e.target.closest('.panel');
+  if (p) startDrag('panel', p._obj, e.clientX, e.clientY);
+  else { const o = objAt(e.clientX, e.clientY); if (!o) return; startDrag('obj', o, e.clientX, e.clientY); }
+  touchDrag = e.pointerId; e.preventDefault();
+});
+document.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (press && !drag && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10){ startLoose(press.el, press.x, press.y); touchDrag = press.id; }
+  if (!drag || touchDrag === null) return;
+  const a = fingers.get(touchDrag), b = [...fingers].find(([id]) => id !== touchDrag);
+  if (b) twoHandScale(Math.max(30, Math.hypot(a[0] - b[1][0], a[1] - b[1][1])), Math.atan2(b[1][1] - a[1], b[1][0] - a[0])); else drag.span0 = 0;
+  if (a) dragTo(a[0], a[1]);
+});
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => {
+  fingers.delete(e.pointerId); if (drag) drag.span0 = 0;
+  if (e.pointerId === touchDrag){ if (press) swallow = performance.now(); endDrag(n === 'pointercancel'); touchDrag = null; }
+  if (press && e.pointerId === press.id) press = null;
+});
+document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {passive: false});
+
+/* ---------- hand tracking ---------- */
+let hl = null, res = null, lastT = -1, frames = 0, fps = 0, fpsT = performance.now();
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const PALM = [0, 1, 5, 9, 13, 17];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function toScr(p){
+  const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh);
+  return [(selfie ? 1 - p.x : p.x) * vw * s + (W - vw * s) / 2, p.y * vh * s + (H - vh * s) / 2];
+}
+async function loadHands(st){
+  const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const {FilesetResolver, HandLandmarker} = await import(base + '/vision_bundle.mjs');
+  const files = await FilesetResolver.forVisionTasks(base + '/wasm');
+  const opts = d => ({baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d},
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .5});
+  try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
+  catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+}
+let selfie = false;
+async function flipCam(){
+  toggleMenu(false); const want = !selfie;
+  try {
+    if (cam.srcObject) cam.srcObject.getTracks().forEach(t => t.stop());
+    const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: want ? 'user' : 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+    cam.srcObject = s; await cam.play(); selfie = want; swapLR = !swapLR; lastT = -1; document.body.classList.toggle('selfie', selfie);
+    toast(selfie ? 'Front camera. Prop the phone up to use both hands' : 'Back camera');
+  } catch { toast('Could not switch camera. Reload the page'); }
+}
+let handsPaused = false;
+function track(now){
+  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT) return;
+  lastT = cam.currentTime;
+  try { res = hl.detectForVideo(cam, now); frames++; } catch {}
+}
+
+const cur = {x: 0, y: 0, on: false};
+let pinching = false, hoverEl = null, pend = null;
+let palmT = 0, palmPos = null, palmLock = false, fistT = 0;
+let dwellEl = null, dwellT = 0, dwellDone = null;
+const dwellNeed = () => hoverEl && hoverEl.classList.contains('key') ? .38 : hoverEl && hoverEl.classList.contains('app') ? .4 : .55;
+function pick(x, y){
+  const el = document.elementFromPoint(x, y), b = el ? el.closest('[data-act]') : null;
+  if (b && mode !== 'ui' && !b.closest('#hud')) return null;   // drawing/game: screens ignore your hand
+  return b;
+}
+function setHover(el){ if (el === hoverEl) return; hoverEl && hoverEl.classList.remove('hover'); hoverEl = el; el && el.classList.add('hover'); }
+let lastPinch = {o: null, t: 0}, playTimer = 0;
+function focusToggle(o){
+  if (o.userData.prev){
+    const p = o.userData.prev; o.userData.dist = p.d; o.position.copy(p.pos); o.lookAt(0, 0, 0); o.userData.prev = null; toast('Sent back');
+  } else {
+    o.userData.prev = {pos: o.position.clone(), d: o.userData.dist};
+    o.userData.dist = Math.min(o.userData.dist, 1050); front(o); toast('In front. Draw on it, or double-pinch again to send it back');
+  }
+}
+function pinchStart(size){
+  pinching = true;
+  const t = hoverEl || pick(cur.x, cur.y);        // sticky: use what you were aiming at before fingers closed
+  if (loose(t) && mode === 'ui'){ pend = {el: loose(t), x: cur.x, y: cur.y, t: performance.now()}; return; }   // wait: tap or drag?
+  if (t){ run(t); return; }
+  if (mode === 'draw'){
+    const p = panelAt(cur.x, cur.y), loc = p && onPanel(p, cur.x, cur.y);
+    stroke = loc ? {c: penColor, panel: p, pts: [loc]} : {c: penColor, pts: [penPoint(cur.x, cur.y, size)]};
+    stroke.line = penLine; strokes.push(stroke); return;
+  }
+  if (mode !== 'ui') return;
+  const o = objAt(cur.x, cur.y);
+  if (o){ startDrag('obj', o, cur.x, cur.y); return; }
+  const p = panelAt(cur.x, cur.y), now = performance.now();
+  if (p && lastPinch.o === p && now - lastPinch.t < 450){ clearTimeout(playTimer); lastPinch = {o: null, t: 0}; focusToggle(p); return; }
+  if (p){ pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid}; lastPinch = {o: p, t: now}; }
+}
+function pinchEnd(lost){
+  pinching = false;
+  if (pend && !drag && pend.el && !lost){ if (pend.el.isConnected) run(pend.el); }
+  else if (pend && !drag && pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
+  pend = null; stroke = null; if (touchDrag === null) endDrag(lost);
+}
+/* left/right hands (labels checked on iPhone back camera).
+   handCfg.pointer = which hand drives the cursor; more roles can be assigned later. */
+let swapLR = false; const handCfg = {pointer: 'R'}; let sides = '';
+function drawHand(P, size){
+  hx.beginPath(); PALM.forEach((i, k) => k ? hx.lineTo(...P[i]) : hx.moveTo(...P[i])); hx.closePath();
+  hx.fillStyle = 'rgba(210,220,255,.18)'; hx.fill();
+  hx.lineCap = hx.lineJoin = 'round';
+  hx.strokeStyle = 'rgba(210,220,255,.3)'; hx.lineWidth = size * .2;
+  hx.beginPath(); for (const [a, b] of BONES){ hx.moveTo(...P[a]); hx.lineTo(...P[b]); } hx.stroke();
+  hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.6; hx.stroke();
+  hx.fillStyle = '#fff'; for (const p of P){ hx.beginPath(); hx.arc(p[0], p[1], 2.6, 0, 7); hx.fill(); }
+  if (P.side && P.side !== '?'){
+    const x = P[0][0], y = P[0][1] + 26;
+    hx.fillStyle = P.side === 'R' ? '#5ee0ff' : '#ff4f9a'; hx.beginPath(); hx.arc(x, y, 14, 0, 7); hx.fill();
+    hx.fillStyle = '#001018'; hx.font = '700 15px -apple-system,system-ui,sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText(P.side, x, y + 1);
+  }
+}
+let gone = 0, thumbT = 0; const trail = [];
+function handle(dt){
+  hx.clearRect(0, 0, W, H);
+  const hd = (res && (res.handednesses || res.handedness)) || [];
+  const hands = ((res && res.landmarks) || []).map((lm, i) => {
+    const P = lm.map(toScr), n = hd[i] && hd[i][0] && hd[i][0].categoryName;
+    P.side = n ? (((n === 'Left') !== swapLR) ? 'L' : 'R') : '?'; return P;
+  });
+  hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
+  sides = hands.map(h => h.side).sort().join('+');
+  if (!hands.length){
+    if (pinching){ gone += dt; if (gone < .35) return []; pinchEnd(true); } cur.on = false; thumbT = fistT = 0; trail.length = 0; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
+    if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
+    for (const o of panels) o.element.classList.remove('aim');
+    return [];
+  }
+  gone = 0;
+  if (showSkel) hands.forEach(P => drawHand(P, dist(P[0], P[9])));
+  const P = hands[0], size = dist(P[0], P[9]) || 1, pd = dist(P[4], P[8]) / size;
+  const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
+  const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14) && pd > .42;
+
+  // cursor: fingertip when pointing, between thumb and index otherwise
+  const tx = pointing ? P[8][0] : (P[4][0] + P[8][0]) / 2, ty = pointing ? P[8][1] : (P[4][1] + P[8][1]) / 2;
+  if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
+  const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+
+  // pinch (looser than v1 so it catches easier)
+  const tucked = dist(P[8], P[5]) / size < .38;   // a fist is not a pinch
+  if (!pinching && pd < .33 && !tucked && !drag) pinchStart(size);
+  else if (pinching && pd > .5) pinchEnd();
+  if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 18 || performance.now() - pend.t > (pend.el ? 380 : 250))){ if (pend.el){ if (pend.el.isConnected) startLoose(pend.el, pend.x, pend.y); pend = null; } else startDrag('panel', pend.o, pend.x, pend.y); }
+  if (pinching && stroke){
+    const np = stroke.panel ? onPanel(stroke.panel, cur.x, cur.y) : penPoint(cur.x, cur.y, size);
+    if (np){
+      if (stroke.line) stroke.pts[1] = np;
+      else { const [lx, ly] = scrOf(strokeWorld(stroke, stroke.pts[stroke.pts.length - 1])); if (Math.hypot(lx - cur.x, ly - cur.y) > 3) stroke.pts.push(np); }
+    }
+  }
+  if (drag && pinching && touchDrag === null){
+    const H2 = hands[1];
+    if (H2 && dist(H2[4], H2[8]) / (dist(H2[0], H2[9]) || 1) < .36) twoHandScale(Math.max(30, dist([cur.x, cur.y], [(H2[4][0] + H2[8][0]) / 2, (H2[4][1] + H2[8][1]) / 2])), Math.atan2((H2[4][1] + H2[8][1]) / 2 - cur.y, (H2[4][0] + H2[8][0]) / 2 - cur.x));
+    else { drag.span0 = 0; handZoom(size); }
+    dragTo(cur.x, cur.y);
+  }
+  if (!pinching) setHover(pick(cur.x, cur.y));
+  const over = !pinching && mode === 'ui' && !hoverEl && panelAt(cur.x, cur.y);
+  for (const o of panels) o.element.classList.toggle('aim', o === over || (drag && drag.o === o));
+
+  // point-and-hold to click
+  if (pointing && !pinching && hoverEl && hoverEl !== dwellDone){
+    if (hoverEl === dwellEl) dwellT += dt; else { dwellEl = hoverEl; dwellT = 0; }
+    if (dwellT > dwellNeed()){ run(hoverEl); dwellDone = hoverEl; dwellT = 0; }
+  } else { dwellT = 0; if (hoverEl !== dwellDone) dwellDone = null; if (!hoverEl) dwellDone = null; }
+
+  // fist (all four fingers curled) closes the app ring and the settings menu
+  const isFist = Q => [[8, 6], [12, 10], [16, 14], [20, 18]].every(([t, p]) => dist(Q[0], Q[t]) < dist(Q[0], Q[p]) * 1.0);
+  const isThumb = Q => isFist(Q) && Q[4][1] < Q[5][1] - dist(Q[0], Q[9]) * .35 && Q[4][1] < Q[3][1];
+  const thumb = !pinching && hands.some(isThumb), fist = !pinching && !thumb && hands.some(isFist);
+  if (fist){ if (fistT >= 0) fistT += dt; if (fistT > .25 && (ringOn || !menu.hidden)){ hideRing(); toggleMenu(false); fistT = -1; } else if (fistT > .85 && mode === 'ui'){ fistT = -1; closeFront(); } } else fistT = 0;
+  if (thumb){ if (thumbT >= 0) thumbT += dt; if (thumbT > .5){ thumbT = -1; thumbsUp(); } } else thumbT = 0;
+  // swipe an open hand: turn to the next screen
+  trail.push({x: P[9][0], y: P[9][1], t: performance.now(), o: !pinching && !ringOn && [[8, 6], [12, 10], [16, 14], [20, 18]].every(([t, p]) => ext(t, p))});
+  while (trail.length && trail[trail.length - 1].t - trail[0].t > 350) trail.shift();
+  if (mode === 'ui' && trail.length > 3 && trail.every(p => p.o)){ const dx = P[9][0] - trail[0].x, dy = P[9][1] - trail[0].y; if (Math.abs(dx) > Math.min(W * .38, 320) && Math.abs(dx) > 1.8 * Math.abs(dy)){ trail.length = 0; palmT = 0; nextScreen(dx < 0 ? 1 : -1); } }
+  // open palm (either hand) held still -> app ring around that hand
+  const isOpen = Q => { const sz = dist(Q[0], Q[9]) || 1, e2 = (t, p) => dist(Q[0], Q[t]) > dist(Q[0], Q[p]) * 1.12;
+    return dist(Q[4], Q[8]) / sz > .6 && [[8, 6], [12, 10], [16, 14], [20, 18]].every(([t, p]) => e2(t, p)); };
+  const PH = hands.find(h => h !== P && isOpen(h)) || (isOpen(P) && !pinching ? P : null);
+  if (PH){
+    const psz = dist(PH[0], PH[9]) || 1;
+    if (palmPos && dist(palmPos, PH[9]) < psz * .35) palmT += dt; else { palmT = 0; palmPos = PH[9]; }
+    if (!ringOn && palmT > .45) showRing(PH[9][0], PH[9][1] - psz * .3);
+    if (ringOn){ ringAt(PH[9][0], PH[9][1] - psz * .3); ringKeep = 2.5; }
+  } else {
+    palmT = 0; palmPos = null;
+    if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
+  }
+
+  // ray + cursor
+  const hot = !!hoverEl || pinching || !!over;
+  const g = hx.createLinearGradient(P[0][0], P[0][1], cur.x, cur.y);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, hot ? 'rgba(94,224,255,.95)' : 'rgba(255,255,255,.8)');
+  if (!pointing){ hx.strokeStyle = g; hx.lineWidth = 3; hx.beginPath(); hx.moveTo(...P[0]); hx.lineTo(cur.x, cur.y); hx.stroke(); }
+  hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 9 : pointing ? 11 : 15, 0, 7);
+  hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.stroke();
+  if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#5ee0ff'; hx.fill(); }
+  if (dwellT > .03){
+    hx.beginPath(); hx.arc(cur.x, cur.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / dwellNeed()));
+    hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 5; hx.stroke();
+  }
+  if (palmT > .05 && !ringOn && palmPos){
+    hx.beginPath(); hx.arc(palmPos[0], palmPos[1], size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .9));
+    hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 6; hx.stroke();
+  }
+  return hands.map(h => h[8]);   // fingertips, for the pop game
+}
+
+/* ---------- gestures that act on whichever screen you face ---------- */
+const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+function frontScreen(max = .5){ const f = fwd(); let b = null; for (const o of Object.values(NAMED)){ if (o.element.hidden) continue; const a = f.angleTo(o.position); if (a < max && (!b || o.userData.dist < b.userData.dist)) b = o; } return b; }
+function closeFront(){ const o = frontScreen(); if (!o) return; o.element.hidden = true; toast('Closed', () => { o.element.hidden = false; }); }
+function thumbsUp(){
+  const o = frontScreen();
+  if (o === timerP) return tmGo();
+  if (o === tasksP){ const t = (hoverEl && hoverEl._t) || TD.find(t => t.l === 1) || TD.find(t => t.l === 0); if (!t) return toast('All done 👍'); const l = t.l; if (l === 2) return; moveTask(t, 2); return toast('Done: ' + t.t, () => moveTask(t, l)); }
+  toast('👍');
+}
+let spin = 0;
+function nextScreen(dir){   // dir 1 = the next one to the right
+  const v = yawOf(fwd()), c = Object.values(NAMED).filter(o => !o.element.hidden).map(o => ({o, r: turn(yawOf(o.position) - v)})).sort((a, b) => b.r - a.r);
+  const side = c.filter(x => dir > 0 ? x.r < -.15 : x.r > .15), n = side.length ? (dir > 0 ? side[0] : side[side.length - 1]) : (dir > 0 ? c[0] : c[c.length - 1]);
+  if (n && Math.abs(n.r) > .05) spin = -n.r;
+}
+function stepSpin(dt){
+  if (!spin) return; const a = Math.abs(spin) < .004 ? spin : spin * Math.min(1, dt * 9); spin -= a; homeYaw += a;
+  for (const o of panels) if (!drag || drag.o !== o) place(o, o.position.clone().applyAxisAngle(UP, a), o.position.length());
+  for (const o of objects) o.position.applyAxisAngle(UP, a);
+  for (const k of strokes) if (!k.panel) k.pts.forEach(p => p.applyAxisAngle(UP, a));
+}
+
+/* ---------- remember layout (saved on this phone) ---------- */
+const LKEY = 'hs-layout-v1';
+let keepDraw = false; try { keepDraw = localStorage.getItem('skv-keepdraw') === '1'; } catch {}
+const NAMED = {vid, info, clock, wx, web, kb, stocks, sp, ps, tasks: tasksP, timer: timerP};
+for (const o of panels) if (o !== vid) o.element.insertAdjacentHTML('beforeend', '<div class="pctl"><button data-act="pSmall" aria-label="Smaller">−</button><button data-act="pBig" aria-label="Bigger">+</button></div>');
+let homeYaw = 0;
+const yawOf = v => Math.atan2(-v.x, -v.z);
+const rel = v => v.clone().applyAxisAngle(UP, -homeYaw).toArray().map(n => Math.round(n));
+const abs = a => new THREE.Vector3().fromArray(a).applyAxisAngle(UP, homeYaw);
+let restored = false;
+function saveLayout(){
+  if (!restored) return;   // never overwrite a saved layout with a half-started one
+  try {
+    const L = {world, yt: ytId, web: webHist[webHist.length - 1] || '', st: q(stocks, '.stf').getAttribute('src') || '', panels: {}, objs: [], strokes: []};
+    for (const [k, o] of Object.entries(NAMED)) L.panels[k] = {p: rel(o.position), d: Math.round(o.userData.dist), h: !!o.element.hidden};
+    const small = o => ({p: rel(o.position), d: Math.round(o.userData.dist)});
+    L.icons = icons.map(o => ({...o.userData.icon, ...small(o)})); L.notes = notes.map(o => ({t: o.userData.note, c: o.userData.c, ...small(o)}));
+    L.objs = objects.map(o => ({k: o.userData.kind, p: rel(o.position), s: +o.scale.x.toFixed(2), r: [+o.rotation.x.toFixed(2), +o.rotation.y.toFixed(2)]}));
+    const keyOf = o => Object.keys(NAMED).find(k => NAMED[k] === o);
+    L.strokes = !keepDraw ? [] : strokes.slice(-80).map(s => s.panel ? {c: s.c, on: keyOf(s.panel), pts: s.pts.map(v => v.toArray().map(n => Math.round(n)))} : {c: s.c, pts: s.pts.map(rel)});
+    localStorage.setItem(LKEY, JSON.stringify(L));
+  } catch {}
+}
+function restoreLayout(){
+  homeYaw = yawOf(flatFwd());
+  let L = null; try { L = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch {}
+  if (!L){ layout(); defaultIcons(); toast('Pinch Play to start, then tap 🔊 (bottom left) for sound'); return false; }
+  for (const [k, v] of Object.entries(L.panels || {})){
+    const o = NAMED[k]; if (!o || !v.p) continue;
+    o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h;
+  }
+  $('#bWx').textContent = wx.element.hidden ? 'Show weather' : 'Hide weather';
+  (L.icons || []).forEach(d => addIcon(d.a, d.u, d)); (L.notes || []).forEach(d => addNote(d.t, d)); toggleMenu(false);
+  if (L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
+  if (L.st && !/NSE|BSE/.test(L.st)) q(stocks, '.stf').src = L.st;
+  if (!sp.element.hidden) spInit();
+  if (L.yt && L.yt !== ytId) loadYT(L.yt);
+  for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
+  $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
+  if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
+  setWorld(L.world === 'space' ? 'space' : 'room');
+  toast('Welcome back. Layout restored. Pinch Play, then tap 🔊 for sound');
+  return true;
+}
+
+/* ---------- touch mode: lay one screen flat so finger taps reach the player inside it ---------- */
+let flatO = null, flatSaved = null;
+function flatOn(o){
+  if (flatO) flatOff();
+  flatO = o; o.element.hidden = false; hideRing(); toggleMenu(false);
+  const camEl = css.domElement.firstChild.firstChild, el = o.element;
+  flatSaved = {camT: camEl.style.transform, camS: camEl.style.transformStyle, elT: el.style.transform};
+  camEl.style.transform = 'none'; camEl.style.transformStyle = 'flat';
+  for (const p of panels) if (p !== o) p.element.style.visibility = 'hidden';
+  $('#gl').style.visibility = 'hidden';
+  const w = el.offsetWidth, h = el.offsetHeight, k = Math.min(W * .96 / w, (H - 220) / h);
+  el.style.transform = `translate(${W / 2 - w / 2}px, ${H / 2 - h / 2 + 20}px) scale(${k})`;
+  $('#flatBar').hidden = false;
+}
+function flatOff(){
+  if (!flatO) return;
+  const camEl = css.domElement.firstChild.firstChild, el = flatO.element;
+  camEl.style.transform = flatSaved.camT; camEl.style.transformStyle = flatSaved.camS || 'preserve-3d'; el.style.transform = flatSaved.elT;
+  for (const p of panels) p.element.style.visibility = '';
+  $('#gl').style.visibility = '';
+  flatO.position.x += .01;   // make the 3D renderer redraw this screen
+  flatO = null; $('#flatBar').hidden = true;
+}
+
+/* ---------- snapshot: room + screens + 3D + drawings in one picture ---------- */
+const PNAME = {vid: '▶ YouTube', info: 'Hand controls', clock: '', wx: '', web: '🌐 Browser', kb: '⌨ Keyboard', stocks: '📈 Stocks', sp: '♫ Spotify', ps: '🎮 PS5', tasks: '✅ Tasks', timer: '⏱ Timer'};
+function snapshot(){
+  const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
+  const x = c.getContext('2d'); x.scale(DPR, DPR);
+  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh); x.drawImage(cam, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s); }
+  else { x.drawImage(env, 0, 0, W, H); }
+  for (const [k, o] of [...Object.entries(NAMED), ...icons.map(o => ['', o]), ...notes.map(o => ['', o])]){
+    const el = o.element; if (el.hidden) continue;
+    const w = el.offsetWidth / 2, h = el.offsetHeight / 2;
+    const qd = [[-w, h], [w, h], [w, -h], [-w, -h]].map(([a, b]) => scrOf(o.localToWorld(new THREE.Vector3(a, b, 0))));
+    if (qd.some(p => p[2] > 1 || !isFinite(p[0]))) continue;
+    x.beginPath(); qd.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath();
+    x.fillStyle = 'rgba(18,20,28,.82)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 1.5; x.stroke();
+    const cx = qd.reduce((a, p) => a + p[0], 0) / 4, cy = qd.reduce((a, p) => a + p[1], 0) / 4, pw = Math.hypot(qd[1][0] - qd[0][0], qd[1][1] - qd[0][1]);
+    const label = k === 'clock' ? q(clock, '.t').textContent : k === 'wx' ? `${q(wx, '.wxI').textContent} ${q(wx, '.wxT').textContent}` : o.userData.icon ? o.element.firstChild.textContent : o.userData.note !== undefined ? o.userData.note.slice(0, 22) : PNAME[k];
+    x.fillStyle = '#fff'; x.font = `700 ${Math.max(12, Math.min(40, pw / 9))}px -apple-system,system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(label, cx, cy);
+  }
+  gl.render(glScene, camera); x.drawImage($('#gl'), 0, 0, W, H);
+  x.drawImage(fxc, 0, 0, W, H); x.drawImage(hc, 0, 0, W, H);
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
+  x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('Hand-Space', W - 70, H - 25);
+  const url = c.toDataURL('image/jpeg', .9);
+  $('#shotImg').src = url; $('#shot').hidden = false; hideRing(); toggleMenu(false);
+  $('#shareB').onclick = async () => {
+    try { const blob = await (await fetch(url)).blob(), f = new File([blob], 'hand-space.jpg', {type: 'image/jpeg'});
+      if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: 'Hand-Space'}); else toast('Long-press the picture to save it');
+    } catch {}
+  };
+}
+
+/* ---------- main loop ---------- */
+let prev = performance.now();
+function loop(now){
+  const dt = Math.min(.1, (now - prev) / 1000); prev = now;
+  updCam(); track(now);
+  stepSpin(dt);
+  const tips = handle(dt);
+  if (touchTip) tips.push(touchTip);
+  updGame(dt, tips); animObjects(dt, now / 1000);
+  if (world === 'space') drawEnv();
+  drawFx(dt);
+  gl.render(glScene, camera); if (!flatO) css.render(scene, camera);
+  if (now - fpsT > 1000){
+    fps = frames; frames = 0; fpsT = now;
+    $('#dot').classList.toggle('ok', tips.length > 0);
+    $('#chipT').textContent = (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${fps} fps` : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
+  }
+  requestAnimationFrame(loop);
+}
+/* finger touches also pop balloons */
+let touchTip = null;
+addEventListener('pointerdown', e => { if (mode === 'game') touchTip = [e.clientX, e.clientY]; });
+addEventListener('pointermove', e => { if (touchTip) touchTip = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => { touchTip = null; });
+
+/* ---------- start ---------- */
+$('#go').addEventListener('click', async () => {
+  const stEl = $('#st'), st = t => stEl.textContent = t;
+  $('#go').disabled = true;
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch {}
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
+      motionOK = (await DeviceOrientationEvent.requestPermission()) === 'granted';
+    else motionOK = 'DeviceOrientationEvent' in window;
+  } catch { motionOK = false; }
+  try {
+    st('Opening camera…');
+    const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+    cam.srcObject = s; await cam.play();
+  } catch {
+    st('Camera blocked. Open this link in Safari and allow camera access.'); $('#go').disabled = false; return;
+  }
+  drawTasks();
+  st('Loading hand tracking (about 8 MB)…');
+  try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
+  $('#start').remove();
+  loadYT('aqz-KE-bpKQ'); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+  layout(); requestAnimationFrame(loop);
+  addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
+  setTimeout(() => { restoreLayout(); restored = true; setInterval(saveLayout, 3000); }, 450);
+  window.hs = {tick: loop, hands: r => { res = r; }, stop: () => { handsPaused = true; }, cur, NAMED, icons, notes, objects, scrOf, acts, get TD(){ return TD; }, get drag(){ return drag; }, tm, camera};
+  if (!motionOK) toast('Motion is off, so things will not stay put');
+});
+}
 </script>
 </body>
 </html>
